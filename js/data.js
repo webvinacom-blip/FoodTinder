@@ -1425,10 +1425,106 @@ function classifyFood(f) {
 
 // Chuẩn hóa địa chỉ cho Google Maps
 const SHOPEE_AFFILIATE_MAP = {
-  "1177055": "https://s.shopee.vn/phuclong_quynhon", // Phúc Long - Trà & Cà Phê - Nguyễn Thiếp
-  "1178627": "https://s.shopee.vn/jollibee_quynhon", // Jollibee - Gà Rán & Mì Ý - Quy Nhơn
-  "1236019": "https://s.shopee.vn/katinat_quynhon", // KATINAT Saigon Kafe - Nguyễn Lạc
-  "1292337": "https://s.shopee.vn/highlands_zbeach", // Highlands Coffee - Z Beach Quy Nhơn
+  "1000075532": "https://shope.ee/80Ec0TWdkJ", // Mộc Đức Hải Sản & Đồng Quê - Cơm Gà, Lẩu Bò - 533 Đào Tấn
+  "1000093025": "https://shope.ee/9AQZOcSCNY", // Bánh Căn Cá Ngừ, Bánh Xèo & Bún Cá Ngừ - Cô Phượng - 16 Lê Lợi Nối Dài
+  "1000104517": "https://shope.ee/AUvwz4N7fw", // Bánh Xèo HƯƠNG QUÊ - 1522 Hùng Vương
+  "1021694": "https://shope.ee/3LSmRtoPDy", // Bánh Canh Cua & Cuốn Chả Cá - Nguyễn Thị Định
+  "1022479": "https://shope.ee/qlRTIxvHi", // Gà Rán & Burger Lotteria - Quy Nhơn Nguyễn Thái Học
+  "107": "https://shope.ee/80Ec0TWdlK", // BBQ Garden
+  "1177055": "https://shope.ee/4Vejq2jxqC", // Phúc Long - Trà & Cà Phê - Nguyễn Thiếp
+  "1177127": "https://shope.ee/W8b4gzBxY", // GÀ RÁN KFC - HOÀN CẦU LÊ DUẨN
+  "1177128": "https://shope.ee/gS1GzyYch", // GÀ RÁN KFC - LÊ HỒNG PHONG - QUY NHƠN
+  "1177355": "https://shope.ee/4fyA2LjKVL", // Pizza Hut - Go Quy Nhơn
+  "1178098": "https://shope.ee/114rfbxHxk", // Bánh Xèo Chảo Ngọc Liên - 63/13 Thanh Niên
+  "1178624": "https://shope.ee/BVkg50SdW", // Gà Rán Và Mì Ý - Jollibee - Big C Quy Nhơn
+  "1178627": "https://shope.ee/4B1tRQlEWA", // Jollibee - Gà Rán & Mì Ý - Quy Nhơn
+  "1179849": "https://shope.ee/9079CJSpiX", // BÁNH XÈO QUY NHƠN - Trần Cao Vân
+  "1180246": "https://shope.ee/AKcWmlNl0v", // Bánh Canh Tôm Hùm - Bánh Canh Gạch
+  "1180382": "https://shope.ee/4qHaEeihAM", // Gà Rán & Burger Lotteria - Quy Nhơn Go
+  "1180485": "https://shope.ee/7KyvDFZB6d", // Chả Cá & Chả Ram Tôm Đất - Sáu Dũng Quy Nhơn
+  "1180487": "https://shope.ee/9V3PnEQvhi", // Chả Cá & Chả Ram Tôm Đất Sáu Dũng Quy Nhơn - Trương Vĩnh Ký
+  "1180515": "https://shope.ee/4LLJdjkbBB", // Mì Cay Seoul - Lê Hồng Phong
+  "1180636": "https://shope.ee/6Amxp6dcTG", // Bánh Canh Tôm 111
+  "1181121": "https://shope.ee/2LaFG3sDF7", // Highlands Coffee - Trà, Cà Phê & Bánh - 162A Nguyễn Huệ Quy Nhơn
+  "1181123": "https://shope.ee/5AuQdGhQUO", // Highlands Coffee - Trà, Cà Phê & Bánh - Go! Mall Quy Nhơn
+  "1181166": "https://shope.ee/1gKYSpukav", // Highlands Coffee - Trà, Cà Phê & Bánh - Nguyễn Trung Tín Quy Nhơn
+  "1181893": "https://shope.ee/5qA7QUet96", // Nem Nướng Hai Hùng
+  "1184224": "https://shope.ee/30pw3Hpfto", // Dứa - Cơm Gà Pineapple & Chicken Rice
+  "1184859": "https://shope.ee/4B1tRQlEXD", // Cô Diễm - Nem Nướng & Bánh Canh Hẹ - Trần Văn Ơn
+  "1185983": "https://shope.ee/2gD5efqwZm", // Bánh Xèo Vỏ, Bánh Bèo, Bánh Tai Vạc - 579B Nguyễn Thái Học
+  "1188845": "https://shope.ee/AAJ6aSOOLu", // Nước Ép, Hủ Tiếu & Bánh Canh - Lê Duẩn
+  "1190155": "https://shope.ee/60TXcneFoF", // Bánh Canh Cua Tư Bốn & Nha Đam - 21 Duy Tân
+  "1195431": "https://shope.ee/2BGp3ksqa6", // Trà sữa Mixue - 65 Nguyễn Huệ Quy Nhơn
+  "1195945": "https://shope.ee/7fblbrXuQf", // Bánh Xèo Cô Trang
+  "1198628": "https://shope.ee/1W18GWvNvu", // Trà Sữa Mixue - Go Kim Cúc Plaza
+  "1218574": "https://shope.ee/6VPoDicLnI", // Bánh Khoai Mì Nướng Tam Quan & Bánh Xèo Tôm Bình Định
+  "1222531": "https://shope.ee/1Lhi4Dw1Gt", // Mì Cay Sasin Quy Nhơn - Lê Hồng Phong
+  "1222532": "https://shope.ee/40iTF7lrr9", // Mì Cay Seoul - Nguyễn Thái Học
+  "1233462": "https://shope.ee/1W18GWvNwx", // Cơm Gà Sài Gòn - TOÀN KÝ
+  "1234019": "https://shope.ee/1BOHruwebk", // Trà Sữa Mixue - 260 Xuân Diệu
+  "1236019": "https://shope.ee/3VmCeCnlry", // KATINAT Saigon Kafe - Nguyễn Lạc
+  "1237379": "https://shope.ee/8AY2CmW0PK", // Bánh Canh & Bánh Cuốn - Phượng - 423 Nguyễn Thị Minh Khai
+  "1237508": "https://shope.ee/9pgGBqPf1k", // Bánh Hỏi, Phở & Nước Ép - 359B Nguyễn Thái Học
+  "1237971": "https://shope.ee/8fUInhU6OV", // Bánh Canh Cua O Huệ - 86 Diên Hồng
+  "1240760": "https://shope.ee/50b0Qxi3qO", // Cơm Gà 71 - Cơm Lá É, Cơm Sườn & Cơm Gà Nướng - 71 Trần Phú
+  "1240943": "https://shope.ee/2qWVqyqJEp", // Bánh Canh Cá Lóc Thủy Dương - 260 Diên Hồng
+  "1242077": "https://shope.ee/50b0Qxi3pN", // Gà Rán FKT - Quy Nhơn
+  "1242429": "https://shope.ee/5AuQdGhQVR", // Đặc Sản Chả Ram Tôm Đất - 85/8 Hoàng Văn Thụ
+  "1250322": "https://shope.ee/1qdyf8u7Fw", // Chè Liên Đà Nẵng
+  "1260864": "https://shope.ee/6fjEQ1biSR", // Bún Cá Toàn Hà - Nguyễn Thị Định
+  "1262359": "https://shope.ee/7pvBoAXH5g", // O Hằng - Phở Sườn Bò & Cơm Gà Xối Mỡ - 7 Hoàng Văn Thụ
+  "1266047": "https://shope.ee/8KrSP5VN4L", // Bún Riêu, Bánh Canh & Bánh Cuốn - 07 Nguyễn Tất Thành
+  "1269438": "https://shope.ee/9zzgO9P1gt", // Nem Nướng Nha Trang The House - Nguyễn Thái Học
+  "127059": "https://shope.ee/4qHaEeihBP", // Bánh Canh Chả Cá & Sinh Tố Lề Đường - Phan Bội Châu
+  "1275920": "https://shope.ee/6L6O1Pcz8H", // Bánh Canh, Bánh Bèo & Bánh Xèo - Cô Tuyết
+  "1278259": "https://shope.ee/W8b4gzByb", // Quán Phở & Cơm Gà - ỐC VIỆT CHILL
+  "1285129": "https://shope.ee/7AfV0wZoRU", // Ăn Vặt NiNa - Chả Ram & Cá Viên Chiên - 32 Trần Văn Kỷ
+  "1286927": "https://shope.ee/1BOHruwecn", // Cô Chín - Bún Thịt Nướng, Bánh Canh & Bánh Cuốn Tây Sơn
+  "1292114": "https://shope.ee/9KjzavRZ2h", // Bánh Xèo Giòn A Tốt - Bánh Xèo Hoài Nhơn - 957 Trần Hưng Đạo
+  "1292337": "https://shope.ee/3LSmRtoPCx", // Highlands Coffee - Z Beach Quy Nhơn
+  "1306604": "https://shope.ee/2LaFG3sDG8", // Bánh Xèo Vỏ Cô Liễu
+  "1307679": "https://shope.ee/3B9MFap2Yr", // Bánh Xèo Cô Sửu - 152 Đào Tấn
+  "1318017": "https://shope.ee/40iTF7lrsA", // Quán Cô Phượng - Bánh Xèo & Nước Giải Khát
+  "1318071": "https://shope.ee/114rfbxHwj", // KATINAT - 54 An Dương Vương (Quy Nhơn)
+  "16832": "https://shope.ee/LpAsNzpJY", // Bánh Xèo
+  "17546": "https://shope.ee/9AQZOcSCOb", // Bánh Xèo Thái Hòa
+  "17557": "https://shope.ee/9079CJSpjY", // Bánh Xèo Mỹ Cang
+  "179": "https://shope.ee/2VtfSMrZu8", // Mì Cay Sasin Quy Nhơn
+  "187321": "https://shope.ee/2BGp3ksqb9", // Ăn Vặt Bà Bé - Nem Nướng & Mực Rim
+  "22": "https://shope.ee/8fUInhU6PW", // Bánh Xèo Tôm Nhảy - Phước Sơn
+  "229821": "https://shope.ee/9fMpzXQIMj", // Ngọc Loan Restaurant - Cơm Gà
+  "257323": "https://shope.ee/4fyA2LjKWM", // Bún Cá Diên Hồng
+  "257378": "https://shope.ee/5VXH1sg9p4", // Nem Nướng - Trần Bình Trọng
+  "257738": "https://shope.ee/8pnj00TT3W", // Bánh Xèo
+  "265": "https://shope.ee/8AY2CmW0QN", // Quán Nẫu - Bánh Hỏi & Cháo Lòng
+  "267263": "https://shope.ee/3g5cqVn8Y0", // Nana - Chả Ram
+  "267270": "https://shope.ee/70M4odaRmT", // Chả Ram Tôm Đất
+  "267795": "https://shope.ee/3qP32omVD3", // Chả Ram Tôm Đất - Hoàng Quốc Việt
+  "267857": "https://shope.ee/1CKTm15zW", // Nem Nướng - Chả Nướng
+  "294427": "https://shope.ee/4LLJdjkbCC", // Bánh Xèo - Bánh Khọt
+  "31": "https://shope.ee/LpAsNzpIX", // Trà Sữa Bobapop
+  "35958": "https://shope.ee/1CKTm15yV", // Gà Rán KFC - Quy Nhơn
+  "40": "https://shope.ee/2VtfSMrZvB", // Nem Chả Lợi - Nem Nướng Quy Nhơn
+  "44074": "https://shope.ee/3VmCeCnlt1", // Bánh Canh Cây Xoài
+  "46538": "https://shope.ee/BVkg50SeZ", // Lan - Bún Cá, Bún Riêu
+  "633454": "https://shope.ee/1Lhi4Dw1Hu", // Bánh Xèo Cô Cờ
+  "68": "https://shope.ee/9fMpzXQINk", // Bánh Xèo Thái Hoà - Trần Đăng Phong
+  "682795": "https://shope.ee/4Vejq2jxrF", // Bánh Bèo & Bánh Xèo
+  "689104": "https://shope.ee/5fqhEBfWU5", // Nem Nướng & Trứng Lộn
+  "694215": "https://shope.ee/5LDqpZgnA3", // Phương Nghi - Nem & Chả Ram Tôm Đất
+  "697268": "https://shope.ee/gS1GzyYdi", // Bánh Xèo Tôm Thịt
+  "697390": "https://shope.ee/1gKYSpukbw", // Nem Nướng Tí Ti
+  "698258": "https://shope.ee/1qdyf8u7Gz", // Chả Ram Thịt - Shop Online
+  "7": "https://shope.ee/20xOrRtTw6", // Bánh Hỏi Cháo Lòng Hồng Thanh
+  "70": "https://shope.ee/8KrSP5VN5M", // Bánh Xèo Cô Sửu
+  "701943": "https://shope.ee/7VILPYYXle", // Bánh Xèo & Bánh Căn
+  "704123": "https://shope.ee/8VAsbOUjjM", // Trà Sữa Bobapop - Lê Lợi
+  "706582": "https://shope.ee/qlRTIxvIl", // Ding Tea - Trà Sữa Đài Loan
+  "71": "https://shope.ee/8pnj00TT4Z", // Bánh Xèo Tôm Nhảy Anh Tú
+  "77": "https://shope.ee/9pgGBqPf2n", // Bánh Xèo Chảo
+  "79": "https://shope.ee/8VAsbOUjkP", // Bánh Xèo - Duy Tân
+  "870243": "https://shope.ee/6q2ecKb57S", // Bánh Xèo - Ngọc Hân Công Chúa
+  "92512": "https://shope.ee/20xOrRtTv5", // Lotteria - Kim Cúc Plaza
 };
 
 function normalizeStoreAddress(rawAddress, district = '', cityId = 'quynhon') {

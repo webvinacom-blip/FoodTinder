@@ -6,31 +6,607 @@
     "sub_id3": "mood_id",
     "sub_id4": "store_id"
   },
-  "total_active_links": 4,
-  "updated_at": "2026-11-29T14:02:18.072552",
+  "total_active_links": 100,
+  "updated_at": "2026-11-29T14:31:38.086129",
   "stores": {
     "1236019": {
       "name": "KATINAT Saigon Kafe - Nguyễn Lạc",
-      "affiliateUrl": "https://s.shopee.vn/katinat_quynhon",
+      "affiliateUrl": "https://shope.ee/3VmCeCnlry",
       "originalUrl": "https://shopeefood.vn/binh-dinh/katinat-nguyen-lac-quy-nhon",
       "updatedAt": "2026-11-29"
     },
     "1292337": {
       "name": "Highlands Coffee - Z Beach Quy Nhơn",
-      "affiliateUrl": "https://s.shopee.vn/highlands_zbeach",
+      "affiliateUrl": "https://shope.ee/3LSmRtoPCx",
       "originalUrl": "https://shopeefood.vn/binh-dinh/highlands-coffee-z-beach-quy-nhon",
       "updatedAt": "2026-11-29"
     },
     "1177055": {
       "name": "Phúc Long - Trà & Cà Phê - Nguyễn Thiếp",
-      "affiliateUrl": "https://s.shopee.vn/phuclong_quynhon",
+      "affiliateUrl": "https://shope.ee/4Vejq2jxqC",
       "originalUrl": "https://shopeefood.vn/binh-dinh/phuc-long-nguyen-thiep",
       "updatedAt": "2026-11-29"
     },
     "1178627": {
       "name": "Jollibee - Gà Rán & Mì Ý - Quy Nhơn",
-      "affiliateUrl": "https://s.shopee.vn/jollibee_quynhon",
+      "affiliateUrl": "https://shope.ee/4B1tRQlEWA",
       "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-va-mi-y-jollibee-ec-quy-nhon-2",
+      "updatedAt": "2026-11-29"
+    },
+    "1180515": {
+      "name": "Mì Cay Seoul - Lê Hồng Phong",
+      "affiliateUrl": "https://shope.ee/4LLJdjkbBB",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/mi-cay-seoul-le-hong-phong",
+      "updatedAt": "2026-11-29"
+    },
+    "1222532": {
+      "name": "Mì Cay Seoul - Nguyễn Thái Học",
+      "affiliateUrl": "https://shope.ee/40iTF7lrr9",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/mi-cay-seoul-nguyen-thai-hoc",
+      "updatedAt": "2026-11-29"
+    },
+    "1181123": {
+      "name": "Highlands Coffee - Trà, Cà Phê & Bánh - Go! Mall Quy Nhơn",
+      "affiliateUrl": "https://shope.ee/5AuQdGhQUO",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/highlands-coffee-tra-ca-phe-banh-go-mall-quy-nhon",
+      "updatedAt": "2026-11-29"
+    },
+    "1242077": {
+      "name": "Gà Rán FKT - Quy Nhơn",
+      "affiliateUrl": "https://shope.ee/50b0Qxi3pN",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-fkt-quy-nhon",
+      "updatedAt": "2026-11-29"
+    },
+    "1180382": {
+      "name": "Gà Rán & Burger Lotteria - Quy Nhơn Go",
+      "affiliateUrl": "https://shope.ee/4qHaEeihAM",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-burger-lotteria-quy-nhon-go",
+      "updatedAt": "2026-11-29"
+    },
+    "1177355": {
+      "name": "Pizza Hut - Go Quy Nhơn",
+      "affiliateUrl": "https://shope.ee/4fyA2LjKVL",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/pizza-hut-go-quy-nhon",
+      "updatedAt": "2026-11-29"
+    },
+    "1177127": {
+      "name": "GÀ RÁN KFC - HOÀN CẦU LÊ DUẨN",
+      "affiliateUrl": "https://shope.ee/W8b4gzBxY",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-kfc-hoan-cau-le-duan",
+      "updatedAt": "2026-11-29"
+    },
+    "31": {
+      "name": "Trà Sữa Bobapop",
+      "affiliateUrl": "https://shope.ee/LpAsNzpIX",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/tra-sua-bobapop-le-loi",
+      "updatedAt": "2026-11-29"
+    },
+    "1178624": {
+      "name": "Gà Rán Và Mì Ý - Jollibee - Big C Quy Nhơn",
+      "affiliateUrl": "https://shope.ee/BVkg50SdW",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-va-mi-y-jollibee-big-c-quy-nhon",
+      "updatedAt": "2026-11-29"
+    },
+    "35958": {
+      "name": "Gà Rán KFC - Quy Nhơn",
+      "affiliateUrl": "https://shope.ee/1CKTm15yV",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-kfc-le-hong-phong-quy-nhon",
+      "updatedAt": "2026-11-29"
+    },
+    "1234019": {
+      "name": "Trà Sữa Mixue - 260 Xuân Diệu",
+      "affiliateUrl": "https://shope.ee/1BOHruwebk",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/tra-sua-mixue-260-xuan-dieu",
+      "updatedAt": "2026-11-29"
+    },
+    "1318071": {
+      "name": "KATINAT - 54 An Dương Vương (Quy Nhơn)",
+      "affiliateUrl": "https://shope.ee/114rfbxHwj",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/katinat-54-an-duong-vuong-quy-nhon",
+      "updatedAt": "2026-11-29"
+    },
+    "1022479": {
+      "name": "Gà Rán & Burger Lotteria - Quy Nhơn Nguyễn Thái Học",
+      "affiliateUrl": "https://shope.ee/qlRTIxvHi",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-burger-lotteria-quy-nhon-nguyen-thai-hoc",
+      "updatedAt": "2026-11-29"
+    },
+    "1177128": {
+      "name": "GÀ RÁN KFC - LÊ HỒNG PHONG - QUY NHƠN",
+      "affiliateUrl": "https://shope.ee/gS1GzyYch",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-kfc-le-hong-phong-quy-nhon",
+      "updatedAt": "2026-11-29"
+    },
+    "1250322": {
+      "name": "Chè Liên Đà Nẵng",
+      "affiliateUrl": "https://shope.ee/1qdyf8u7Fw",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/che-lien-da-nang",
+      "updatedAt": "2026-11-29"
+    },
+    "1181166": {
+      "name": "Highlands Coffee - Trà, Cà Phê & Bánh - Nguyễn Trung Tín Quy Nhơn",
+      "affiliateUrl": "https://shope.ee/1gKYSpukav",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/highlands-coffee-tra-ca-phe-banh-nguyen-trung-tin-quy-nhon",
+      "updatedAt": "2026-11-29"
+    },
+    "1198628": {
+      "name": "Trà Sữa Mixue - Go Kim Cúc Plaza",
+      "affiliateUrl": "https://shope.ee/1W18GWvNvu",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/tra-sua-mixue-go-kim-cuc-plaza",
+      "updatedAt": "2026-11-29"
+    },
+    "1222531": {
+      "name": "Mì Cay Sasin Quy Nhơn - Lê Hồng Phong",
+      "affiliateUrl": "https://shope.ee/1Lhi4Dw1Gt",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/mi-cay-sasin-quy-nhon-le-hong-phong",
+      "updatedAt": "2026-11-29"
+    },
+    "179": {
+      "name": "Mì Cay Sasin Quy Nhơn",
+      "affiliateUrl": "https://shope.ee/2VtfSMrZu8",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/mi-cay-sasin-quy-nhon-le-hong-phong",
+      "updatedAt": "2026-11-29"
+    },
+    "1181121": {
+      "name": "Highlands Coffee - Trà, Cà Phê & Bánh - 162A Nguyễn Huệ Quy Nhơn",
+      "affiliateUrl": "https://shope.ee/2LaFG3sDF7",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/highlands-coffee-tra-ca-phe-banh-162a-nguyen-hue-quy-nhon",
+      "updatedAt": "2026-11-29"
+    },
+    "1195431": {
+      "name": "Trà sữa Mixue - 65 Nguyễn Huệ Quy Nhơn",
+      "affiliateUrl": "https://shope.ee/2BGp3ksqa6",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/tra-sua-mixue-65-nguyen-hue-quy-nhon",
+      "updatedAt": "2026-11-29"
+    },
+    "92512": {
+      "name": "Lotteria - Kim Cúc Plaza",
+      "affiliateUrl": "https://shope.ee/20xOrRtTv5",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/lotteria-quy-nhon-go",
+      "updatedAt": "2026-11-29"
+    },
+    "704123": {
+      "name": "Trà Sữa Bobapop - Lê Lợi",
+      "affiliateUrl": "https://shope.ee/8VAsbOUjjM",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Trà Sữa Bobapop - Lê Lợi",
+      "updatedAt": "2026-11-29"
+    },
+    "1266047": {
+      "name": "Bún Riêu, Bánh Canh & Bánh Cuốn - 07 Nguyễn Tất Thành",
+      "affiliateUrl": "https://shope.ee/8KrSP5VN4L",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/bun-rieu-banh-canh-banh-cuon-07-nguyen-tat-thanh",
+      "updatedAt": "2026-11-29"
+    },
+    "1237379": {
+      "name": "Bánh Canh & Bánh Cuốn - Phượng - 423 Nguyễn Thị Minh Khai",
+      "affiliateUrl": "https://shope.ee/8AY2CmW0PK",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-banh-cuon-phuong-423-nguyen-thi-minh-khai",
+      "updatedAt": "2026-11-29"
+    },
+    "1000075532": {
+      "name": "Mộc Đức Hải Sản & Đồng Quê - Cơm Gà, Lẩu Bò - 533 Đào Tấn",
+      "affiliateUrl": "https://shope.ee/80Ec0TWdkJ",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/moc-duc-hai-san-dong-que-com-ga-lau-bo-533-dao-tan",
+      "updatedAt": "2026-11-29"
+    },
+    "1000093025": {
+      "name": "Bánh Căn Cá Ngừ, Bánh Xèo & Bún Cá Ngừ - Cô Phượng - 16 Lê Lợi Nối Dài",
+      "affiliateUrl": "https://shope.ee/9AQZOcSCNY",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-can-ca-ngu-banh-xeo-bun-ca-ngu-co-phuong-16-le-loi-noi-dai",
+      "updatedAt": "2026-11-29"
+    },
+    "1179849": {
+      "name": "BÁNH XÈO QUY NHƠN - Trần Cao Vân",
+      "affiliateUrl": "https://shope.ee/9079CJSpiX",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-quy-nhon-tran-cao-van",
+      "updatedAt": "2026-11-29"
+    },
+    "257738": {
+      "name": "Bánh Xèo",
+      "affiliateUrl": "https://shope.ee/8pnj00TT3W",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/257738",
+      "updatedAt": "2026-11-29"
+    },
+    "1237971": {
+      "name": "Bánh Canh Cua O Huệ - 86 Diên Hồng",
+      "affiliateUrl": "https://shope.ee/8fUInhU6OV",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-cua-o-hue-86-dien-hong",
+      "updatedAt": "2026-11-29"
+    },
+    "1237508": {
+      "name": "Bánh Hỏi, Phở & Nước Ép - 359B Nguyễn Thái Học",
+      "affiliateUrl": "https://shope.ee/9pgGBqPf1k",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-hoi-pho-nuoc-ep-359b-nguyen-thai-hoc",
+      "updatedAt": "2026-11-29"
+    },
+    "229821": {
+      "name": "Ngọc Loan Restaurant - Cơm Gà",
+      "affiliateUrl": "https://shope.ee/9fMpzXQIMj",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/229821",
+      "updatedAt": "2026-11-29"
+    },
+    "1180487": {
+      "name": "Chả Cá & Chả Ram Tôm Đất Sáu Dũng Quy Nhơn - Trương Vĩnh Ký",
+      "affiliateUrl": "https://shope.ee/9V3PnEQvhi",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/cha-ca-cha-ram-tom-dat-sau-dung-quy-nhon-truong-vinh-ky",
+      "updatedAt": "2026-11-29"
+    },
+    "1292114": {
+      "name": "Bánh Xèo Giòn A Tốt - Bánh Xèo Hoài Nhơn - 957 Trần Hưng Đạo",
+      "affiliateUrl": "https://shope.ee/9KjzavRZ2h",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-gion-a-tot-banh-xeo-hoai-nhon-957-tran-hung-dao",
+      "updatedAt": "2026-11-29"
+    },
+    "1000104517": {
+      "name": "Bánh Xèo HƯƠNG QUÊ - 1522 Hùng Vương",
+      "affiliateUrl": "https://shope.ee/AUvwz4N7fw",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-huong-que-1522-hung-vuong",
+      "updatedAt": "2026-11-29"
+    },
+    "1180246": {
+      "name": "Bánh Canh Tôm Hùm - Bánh Canh Gạch",
+      "affiliateUrl": "https://shope.ee/AKcWmlNl0v",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-tom-hum-banh-canh-gach",
+      "updatedAt": "2026-11-29"
+    },
+    "1188845": {
+      "name": "Nước Ép, Hủ Tiếu & Bánh Canh - Lê Duẩn",
+      "affiliateUrl": "https://shope.ee/AAJ6aSOOLu",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/nuoc-ep-hu-tieu-banh-canh-le-duan",
+      "updatedAt": "2026-11-29"
+    },
+    "1269438": {
+      "name": "Nem Nướng Nha Trang The House - Nguyễn Thái Học",
+      "affiliateUrl": "https://shope.ee/9zzgO9P1gt",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/nem-nuong-nha-trang-the-house-nguyen-thai-hoc",
+      "updatedAt": "2026-11-29"
+    },
+    "1181893": {
+      "name": "Nem Nướng Hai Hùng",
+      "affiliateUrl": "https://shope.ee/5qA7QUet96",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/nem-nuong-hai-hung",
+      "updatedAt": "2026-11-29"
+    },
+    "689104": {
+      "name": "Nem Nướng & Trứng Lộn",
+      "affiliateUrl": "https://shope.ee/5fqhEBfWU5",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/689104",
+      "updatedAt": "2026-11-29"
+    },
+    "257378": {
+      "name": "Nem Nướng - Trần Bình Trọng",
+      "affiliateUrl": "https://shope.ee/5VXH1sg9p4",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/257378",
+      "updatedAt": "2026-11-29"
+    },
+    "694215": {
+      "name": "Phương Nghi - Nem & Chả Ram Tôm Đất",
+      "affiliateUrl": "https://shope.ee/5LDqpZgnA3",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/694215",
+      "updatedAt": "2026-11-29"
+    },
+    "1218574": {
+      "name": "Bánh Khoai Mì Nướng Tam Quan & Bánh Xèo Tôm Bình Định",
+      "affiliateUrl": "https://shope.ee/6VPoDicLnI",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-khoai-mi-nuong-tam-quan-banh-xeo-tom-binh-dinh",
+      "updatedAt": "2026-11-29"
+    },
+    "1275920": {
+      "name": "Bánh Canh, Bánh Bèo & Bánh Xèo - Cô Tuyết",
+      "affiliateUrl": "https://shope.ee/6L6O1Pcz8H",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-banh-beo-banh-xeo-co-tuyet",
+      "updatedAt": "2026-11-29"
+    },
+    "1180636": {
+      "name": "Bánh Canh Tôm 111",
+      "affiliateUrl": "https://shope.ee/6Amxp6dcTG",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-tom-111",
+      "updatedAt": "2026-11-29"
+    },
+    "1190155": {
+      "name": "Bánh Canh Cua Tư Bốn & Nha Đam - 21 Duy Tân",
+      "affiliateUrl": "https://shope.ee/60TXcneFoF",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-cua-tu-bon-nha-dam-21-duy-tan",
+      "updatedAt": "2026-11-29"
+    },
+    "1285129": {
+      "name": "Ăn Vặt NiNa - Chả Ram & Cá Viên Chiên - 32 Trần Văn Kỷ",
+      "affiliateUrl": "https://shope.ee/7AfV0wZoRU",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/an-vat-nina-cha-ram-ca-vien-chien-32-tran-van-ky",
+      "updatedAt": "2026-11-29"
+    },
+    "267270": {
+      "name": "Chả Ram Tôm Đất",
+      "affiliateUrl": "https://shope.ee/70M4odaRmT",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/267270",
+      "updatedAt": "2026-11-29"
+    },
+    "870243": {
+      "name": "Bánh Xèo - Ngọc Hân Công Chúa",
+      "affiliateUrl": "https://shope.ee/6q2ecKb57S",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/870243",
+      "updatedAt": "2026-11-29"
+    },
+    "1260864": {
+      "name": "Bún Cá Toàn Hà - Nguyễn Thị Định",
+      "affiliateUrl": "https://shope.ee/6fjEQ1biSR",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/bun-ca-toan-ha-nguyen-thi-dinh",
+      "updatedAt": "2026-11-29"
+    },
+    "1262359": {
+      "name": "O Hằng - Phở Sườn Bò & Cơm Gà Xối Mỡ - 7 Hoàng Văn Thụ",
+      "affiliateUrl": "https://shope.ee/7pvBoAXH5g",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/o-hang-pho-suon-bo-com-ga-xoi-mo-7-hoang-van-thu",
+      "updatedAt": "2026-11-29"
+    },
+    "1195945": {
+      "name": "Bánh Xèo Cô Trang",
+      "affiliateUrl": "https://shope.ee/7fblbrXuQf",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-co-trang",
+      "updatedAt": "2026-11-29"
+    },
+    "701943": {
+      "name": "Bánh Xèo & Bánh Căn",
+      "affiliateUrl": "https://shope.ee/7VILPYYXle",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/701943",
+      "updatedAt": "2026-11-29"
+    },
+    "1180485": {
+      "name": "Chả Cá & Chả Ram Tôm Đất - Sáu Dũng Quy Nhơn",
+      "affiliateUrl": "https://shope.ee/7KyvDFZB6d",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/cha-ca-cha-ram-tom-dat-sau-dung-quy-nhon",
+      "updatedAt": "2026-11-29"
+    },
+    "1184224": {
+      "name": "Dứa - Cơm Gà Pineapple & Chicken Rice",
+      "affiliateUrl": "https://shope.ee/30pw3Hpfto",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/dua-com-ga-pineapple-chicken-rice",
+      "updatedAt": "2026-11-29"
+    },
+    "1307679": {
+      "name": "Bánh Xèo Cô Sửu - 152 Đào Tấn",
+      "affiliateUrl": "https://shope.ee/3B9MFap2Yr",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-co-suu-152-dao-tan",
+      "updatedAt": "2026-11-29"
+    },
+    "1185983": {
+      "name": "Bánh Xèo Vỏ, Bánh Bèo, Bánh Tai Vạc - 579B Nguyễn Thái Học",
+      "affiliateUrl": "https://shope.ee/2gD5efqwZm",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-vo-banh-beo-banh-tai-vac-579b-nguyen-thai-hoc",
+      "updatedAt": "2026-11-29"
+    },
+    "1240943": {
+      "name": "Bánh Canh Cá Lóc Thủy Dương - 260 Diên Hồng",
+      "affiliateUrl": "https://shope.ee/2qWVqyqJEp",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-ca-loc-thuy-duong-260-dien-hong",
+      "updatedAt": "2026-11-29"
+    },
+    "267263": {
+      "name": "Nana - Chả Ram",
+      "affiliateUrl": "https://shope.ee/3g5cqVn8Y0",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/267263",
+      "updatedAt": "2026-11-29"
+    },
+    "267795": {
+      "name": "Chả Ram Tôm Đất - Hoàng Quốc Việt",
+      "affiliateUrl": "https://shope.ee/3qP32omVD3",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/267795",
+      "updatedAt": "2026-11-29"
+    },
+    "1021694": {
+      "name": "Bánh Canh Cua & Cuốn Chả Cá - Nguyễn Thị Định",
+      "affiliateUrl": "https://shope.ee/3LSmRtoPDy",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/1021694",
+      "updatedAt": "2026-11-29"
+    },
+    "44074": {
+      "name": "Bánh Canh Cây Xoài",
+      "affiliateUrl": "https://shope.ee/3VmCeCnlt1",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-cay-xoai",
+      "updatedAt": "2026-11-29"
+    },
+    "294427": {
+      "name": "Bánh Xèo - Bánh Khọt",
+      "affiliateUrl": "https://shope.ee/4LLJdjkbCC",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/294427",
+      "updatedAt": "2026-11-29"
+    },
+    "682795": {
+      "name": "Bánh Bèo & Bánh Xèo",
+      "affiliateUrl": "https://shope.ee/4Vejq2jxrF",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/682795",
+      "updatedAt": "2026-11-29"
+    },
+    "1318017": {
+      "name": "Quán Cô Phượng - Bánh Xèo & Nước Giải Khát",
+      "affiliateUrl": "https://shope.ee/40iTF7lrsA",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/quan-co-phuong-banh-xeo-nuoc-giai-khat",
+      "updatedAt": "2026-11-29"
+    },
+    "1184859": {
+      "name": "Cô Diễm - Nem Nướng & Bánh Canh Hẹ - Trần Văn Ơn",
+      "affiliateUrl": "https://shope.ee/4B1tRQlEXD",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/co-diem-nem-nuong-banh-canh-he-tran-van-on",
+      "updatedAt": "2026-11-29"
+    },
+    "1240760": {
+      "name": "Cơm Gà 71 - Cơm Lá É, Cơm Sườn & Cơm Gà Nướng - 71 Trần Phú",
+      "affiliateUrl": "https://shope.ee/50b0Qxi3qO",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/com-ga-71-com-la-e-com-suon-com-ga-nuong-71-tran-phu",
+      "updatedAt": "2026-11-29"
+    },
+    "1242429": {
+      "name": "Đặc Sản Chả Ram Tôm Đất - 85/8 Hoàng Văn Thụ",
+      "affiliateUrl": "https://shope.ee/5AuQdGhQVR",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/dac-san-cha-ram-tom-dat-85-8-hoang-van-thu",
+      "updatedAt": "2026-11-29"
+    },
+    "257323": {
+      "name": "Bún Cá Diên Hồng",
+      "affiliateUrl": "https://shope.ee/4fyA2LjKWM",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/257323",
+      "updatedAt": "2026-11-29"
+    },
+    "127059": {
+      "name": "Bánh Canh Chả Cá & Sinh Tố Lề Đường - Phan Bội Châu",
+      "affiliateUrl": "https://shope.ee/4qHaEeihBP",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/127059",
+      "updatedAt": "2026-11-29"
+    },
+    "16832": {
+      "name": "Bánh Xèo",
+      "affiliateUrl": "https://shope.ee/LpAsNzpJY",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/16832",
+      "updatedAt": "2026-11-29"
+    },
+    "1278259": {
+      "name": "Quán Phở & Cơm Gà - ỐC VIỆT CHILL",
+      "affiliateUrl": "https://shope.ee/W8b4gzByb",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/quan-pho-com-ga-oc-viet-chill",
+      "updatedAt": "2026-11-29"
+    },
+    "267857": {
+      "name": "Nem Nướng - Chả Nướng",
+      "affiliateUrl": "https://shope.ee/1CKTm15zW",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/267857",
+      "updatedAt": "2026-11-29"
+    },
+    "46538": {
+      "name": "Lan - Bún Cá, Bún Riêu",
+      "affiliateUrl": "https://shope.ee/BVkg50SeZ",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/46538",
+      "updatedAt": "2026-11-29"
+    },
+    "1178098": {
+      "name": "Bánh Xèo Chảo Ngọc Liên - 63/13 Thanh Niên",
+      "affiliateUrl": "https://shope.ee/114rfbxHxk",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-chao-ngoc-lien-63-13-thanh-nien",
+      "updatedAt": "2026-11-29"
+    },
+    "1286927": {
+      "name": "Cô Chín - Bún Thịt Nướng, Bánh Canh & Bánh Cuốn Tây Sơn",
+      "affiliateUrl": "https://shope.ee/1BOHruwecn",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/co-chin-bun-thit-nuong-banh-canh-banh-cuon-tay-son",
+      "updatedAt": "2026-11-29"
+    },
+    "697268": {
+      "name": "Bánh Xèo Tôm Thịt",
+      "affiliateUrl": "https://shope.ee/gS1GzyYdi",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/697268",
+      "updatedAt": "2026-11-29"
+    },
+    "706582": {
+      "name": "Ding Tea - Trà Sữa Đài Loan",
+      "affiliateUrl": "https://shope.ee/qlRTIxvIl",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ding Tea - Trà Sữa Đài Loan",
+      "updatedAt": "2026-11-29"
+    },
+    "697390": {
+      "name": "Nem Nướng Tí Ti",
+      "affiliateUrl": "https://shope.ee/1gKYSpukbw",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/697390",
+      "updatedAt": "2026-11-29"
+    },
+    "698258": {
+      "name": "Chả Ram Thịt - Shop Online",
+      "affiliateUrl": "https://shope.ee/1qdyf8u7Gz",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/698258",
+      "updatedAt": "2026-11-29"
+    },
+    "633454": {
+      "name": "Bánh Xèo Cô Cờ",
+      "affiliateUrl": "https://shope.ee/1Lhi4Dw1Hu",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/633454",
+      "updatedAt": "2026-11-29"
+    },
+    "1233462": {
+      "name": "Cơm Gà Sài Gòn - TOÀN KÝ",
+      "affiliateUrl": "https://shope.ee/1W18GWvNwx",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/com-ga-sai-gon-toan-ky",
+      "updatedAt": "2026-11-29"
+    },
+    "1306604": {
+      "name": "Bánh Xèo Vỏ Cô Liễu",
+      "affiliateUrl": "https://shope.ee/2LaFG3sDG8",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-vo-co-lieu",
+      "updatedAt": "2026-11-29"
+    },
+    "40": {
+      "name": "Nem Chả Lợi - Nem Nướng Quy Nhơn",
+      "affiliateUrl": "https://shope.ee/2VtfSMrZvB",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/nem-cha-loi-nem-nuong-quy-nhon",
+      "updatedAt": "2026-11-29"
+    },
+    "7": {
+      "name": "Bánh Hỏi Cháo Lòng Hồng Thanh",
+      "affiliateUrl": "https://shope.ee/20xOrRtTw6",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-hoi-chao-long-hong-thanh",
+      "updatedAt": "2026-11-29"
+    },
+    "187321": {
+      "name": "Ăn Vặt Bà Bé - Nem Nướng & Mực Rim",
+      "affiliateUrl": "https://shope.ee/2BGp3ksqb9",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/187321",
+      "updatedAt": "2026-11-29"
+    },
+    "70": {
+      "name": "Bánh Xèo Cô Sửu",
+      "affiliateUrl": "https://shope.ee/8KrSP5VN5M",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-co-suu-152-dao-tan",
+      "updatedAt": "2026-11-29"
+    },
+    "79": {
+      "name": "Bánh Xèo - Duy Tân",
+      "affiliateUrl": "https://shope.ee/8VAsbOUjkP",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-duy-tan",
+      "updatedAt": "2026-11-29"
+    },
+    "107": {
+      "name": "BBQ Garden",
+      "affiliateUrl": "https://shope.ee/80Ec0TWdlK",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/bbq-garden",
+      "updatedAt": "2026-11-29"
+    },
+    "265": {
+      "name": "Quán Nẫu - Bánh Hỏi & Cháo Lòng",
+      "affiliateUrl": "https://shope.ee/8AY2CmW0QN",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/quan-nau-banh-hoi-chao-long",
+      "updatedAt": "2026-11-29"
+    },
+    "17557": {
+      "name": "Bánh Xèo Mỹ Cang",
+      "affiliateUrl": "https://shope.ee/9079CJSpjY",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/17557",
+      "updatedAt": "2026-11-29"
+    },
+    "17546": {
+      "name": "Bánh Xèo Thái Hòa",
+      "affiliateUrl": "https://shope.ee/9AQZOcSCOb",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/17546",
+      "updatedAt": "2026-11-29"
+    },
+    "22": {
+      "name": "Bánh Xèo Tôm Nhảy - Phước Sơn",
+      "affiliateUrl": "https://shope.ee/8fUInhU6PW",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-tom-nhay-phuoc-son",
+      "updatedAt": "2026-11-29"
+    },
+    "71": {
+      "name": "Bánh Xèo Tôm Nhảy Anh Tú",
+      "affiliateUrl": "https://shope.ee/8pnj00TT4Z",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-tom-nhay-anh-tu",
+      "updatedAt": "2026-11-29"
+    },
+    "68": {
+      "name": "Bánh Xèo Thái Hoà - Trần Đăng Phong",
+      "affiliateUrl": "https://shope.ee/9fMpzXQINk",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-thai-hoa-tran-dang-phong",
+      "updatedAt": "2026-11-29"
+    },
+    "77": {
+      "name": "Bánh Xèo Chảo",
+      "affiliateUrl": "https://shope.ee/9pgGBqPf2n",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-chao",
       "updatedAt": "2026-11-29"
     }
   }
