@@ -1423,6 +1423,168 @@ function classifyFood(f) {
   return f;
 }
 
+// Chuẩn hóa địa chỉ cho Google Maps
+function normalizeStoreAddress(rawAddress, district = '', cityId = 'quynhon') {
+  if (!rawAddress || typeof rawAddress !== 'string') {
+    rawAddress = district || 'Quy Nhơn';
+  }
+  let addr = rawAddress.replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  addr = addr.replace(/^[,\-\.;\/| ]+|[,\-\.;\/| ]+$/g, '').trim();
+  addr = addr.replace(/(^|[,\-\/]\s*)0+([1-9]\d*)/g, '$1$2');
+  addr = addr.replace(/\s*,\s*/g, ', ').replace(/(?:,\s*){2,}/g, ', ');
+
+  let defaultCity = 'Quy Nhơn';
+  if (cityId === 'hanoi') defaultCity = 'Hà Nội';
+  else if (cityId === 'saigon' || cityId === 'hcm') defaultCity = 'TP. Hồ Chí Minh';
+  else if (cityId === 'danang') defaultCity = 'Đà Nẵng';
+  else if (cityId === 'dalat') defaultCity = 'Đà Lạt';
+  else if (cityId === 'nhatrang') defaultCity = 'Nha Trang';
+  else if (cityId === 'hue') defaultCity = 'Huế';
+
+  const hasCity = /(?:quy\s*nhơn|qui\s*nhơn|hà\s*nội|hồ\s*chí\s*minh|sài\s*gòn|đà\s*nẵng|nha\s*trang|đà\s*lạt|huế)/i.test(addr);
+  if (!hasCity) {
+    if (district && !/(?:tp\.?|thành\s*phố)\s*(?:qui|quy)\s*nhơn/i.test(district)) {
+      const cleanDist = district.replace(/[\r\n\t]+/g, ' ').trim();
+      if (!addr.toLowerCase().includes(cleanDist.toLowerCase())) {
+        addr += `, ${cleanDist}`;
+      }
+    }
+    addr += `, ${defaultCity}`;
+  } else {
+    addr = addr.replace(/(?:,\s*)?(?:tp\.?|thành\s*phố)?\s*qui\s*nhơn/gi, ', Quy Nhơn');
+  }
+
+  addr = addr.replace(/\s*,\s*/g, ', ').replace(/,\s*,/g, ', ').replace(/^[,\s]+|[,\s]+$/g, '').trim();
+  return addr;
+}
+
+// Làm sạch tên quán cho Google Maps
+function cleanRestaurantNameForMaps(rawName) {
+  if (!rawName || typeof rawName !== 'string') return '';
+  let name = rawName.replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').replace(/["']/g, '').trim();
+  const parts = name.split(/\s+[-–—|]\s+/);
+  if (parts.length <= 1) return name;
+  const part0 = parts[0].trim();
+  if (part0.length < 3) return name;
+
+  const GENERIC_DISH_PREFIX = /^(?:bánh hỏi|bánh xèo|bún cá|bún chả cá|bún bò|bún riêu|bún chả|bún thịt nướng|bánh mì|cơm gà|cơm tấm|cơm sườn|cơm niêu|phở|hủ tiếu|cháo|cháo lòng|chè|ốc|quán|tiệm)$/i;
+  if (GENERIC_DISH_PREFIX.test(part0)) {
+    const lastPart = parts[parts.length - 1].trim();
+    if (!/^(?:quy nhơn|qui nhơn|bình định)$/i.test(lastPart)) {
+      return `${part0} ${lastPart}`;
+    }
+  }
+
+  const SEO_DESCRIPTOR_REGEX = /^(?:gà rán|mì ý|trà & cà phê|trà sữa|cà phê|cafe|coffee|kafe|ăn vặt|đồ ăn vặt|các món|hải sản|hải sản tươi sống|hải sản giá gốc|lẩu & nướng|nướng & lẩu|lẩu bò|lẩu dê|bò quanh lửa hồng|bánh bèo nóng|chè đậu xanh|chè thái|chè bưởi|chè thập cẩm|sinh tố|nước ép|nước mía|trà tắc|bún đậu|bún đậu mắm tôm|bánh tráng|bánh tráng trộn|nem nướng|xiên que|gà nướng|chân gà|cơm gà|cơm tấm|bún bò|bún cá|phở|bánh canh|online|ship tận nơi|giao hàng|đặc sản|chuẩn vị|gia truyền|giá rẻ|bình dân|tự chọn|tổng hợp)/i;
+  const part1 = parts[1].trim();
+  if (SEO_DESCRIPTOR_REGEX.test(part1) || /^(?:quy nhơn|qui nhơn|bình định)$/i.test(part1)) {
+    return part0;
+  }
+  return part0;
+}
+
+// Bước 2: Kiểm tra tọa độ trước khi dùng làm destination
+function isStoreCoordinatesVerified(store) {
+  if (!store) return false;
+  const rawLat = (store.latitude !== undefined && store.latitude !== null) ? store.latitude : store.lat;
+  const rawLng = (store.longitude !== undefined && store.longitude !== null) ? store.longitude : store.lng;
+  const numLat = parseFloat(rawLat);
+  const numLng = parseFloat(rawLng);
+
+  if (isNaN(numLat) || isNaN(numLng)) return false;
+  if (numLat === 0 || numLng === 0 || numLat > 100 || numLng < 30) return false;
+
+  const isQn = !store.cityId || store.cityId === 'quynhon';
+  const inRange = isQn
+    ? (numLat >= 13.6 && numLat <= 13.9 && numLng >= 109.1 && numLng <= 109.35)
+    : (numLat >= 8.0 && numLat <= 24.0 && numLng >= 102.0 && numLng <= 110.0);
+  if (!inRange) return false;
+
+  // Loại trừ tọa độ trung tâm thành phố mặc định (13.7735, 109.2365) hoặc mặc định quận/huyện
+  if (Math.abs(numLat - 13.7735) < 0.0005 && Math.abs(numLng - 109.2365) < 0.0005) return false;
+  if (Math.abs(numLat - 13.78) < 0.0005 && Math.abs(numLng - 109.22) < 0.0005) return false;
+
+  // Nếu đánh dấu ước lượng / vị trí chưa xác thực
+  if (store.coordsEstimated === true || store.isCoordsEstimated === true || store.unreliableLocation === true || store.isLocationUnverified === true) {
+    return false;
+  }
+
+  // Tọa độ thực sự được xác thực khớp đúng địa chỉ của quán và nằm trong phạm vi Quy Nhơn
+  return Boolean(
+    store.coordsVerified === true ||
+    (store.gmapsVerified === true && store.googlePlaceId && String(store.googlePlaceId).startsWith('ChIJ') && !String(store.googlePlaceId).startsWith('ChIJ_food_'))
+  );
+}
+
+// Bước 1: Dùng một hàm tạo link dẫn đường duy nhất (buildGoogleMapsDirectionsUrl(store, origin))
+function buildGoogleMapsDirectionsUrl(store, origin = null) {
+  if (!store) return '';
+
+  // Luôn nhận trực tiếp object store hiện tại (không lấy từ biến cũ/state lệch)
+  const rawName = String(store.restaurant || store.name || '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/["']/g, '')
+    .trim();
+  const cleanStoreName = cleanRestaurantNameForMaps(rawName);
+
+  const rawAddr = String(store.address || store.district || '').trim();
+  const cleanAddress = normalizeStoreAddress(rawAddr, store.district, store.cityId);
+
+  // Chuẩn hóa chuỗi đích đến theo dạng: ${cleanStoreName}, ${cleanAddress}, Quy Nhơn
+  // (ví dụ Highlands Coffee, 234 Xuân Diệu, P. Trần Phú, Quy Nhơn)
+  let cleanAddrPart = cleanAddress;
+  cleanAddrPart = cleanAddrPart.replace(/,\s*(?:tp\.?\s*)?(?:qui|quy)\s*nhơn(?:\s*,\s*bình\s*định)?$/i, '').trim();
+  cleanAddrPart = cleanAddrPart.replace(/,\s*bình\s*định$/i, '').trim();
+
+  let fullDestinationAddress = '';
+  if (cleanAddrPart) {
+    if (cleanAddrPart.toLowerCase().startsWith(cleanStoreName.toLowerCase())) {
+      fullDestinationAddress = `${cleanAddrPart}, Quy Nhơn`;
+    } else {
+      fullDestinationAddress = `${cleanStoreName}, ${cleanAddrPart}, Quy Nhơn`;
+    }
+  } else {
+    fullDestinationAddress = `${cleanStoreName}, Quy Nhơn`;
+  }
+
+  // Xác định điểm xuất phát (Origin)
+  let originParam = '';
+  if (origin) {
+    if (typeof origin === 'object' && origin.lat && origin.lng) {
+      originParam = `origin=${Number(origin.lat).toFixed(6)},${Number(origin.lng).toFixed(6)}&`;
+    } else if (typeof origin === 'string' && origin.trim()) {
+      originParam = `origin=${encodeURIComponent(origin.trim())}&`;
+    }
+  } else if (typeof APP_DATA !== 'undefined' && APP_DATA?.homeLocation?.lat && APP_DATA?.homeLocation?.lng) {
+    const uLat = Number(APP_DATA.homeLocation.lat);
+    const uLng = Number(APP_DATA.homeLocation.lng);
+    if (!isNaN(uLat) && !isNaN(uLng)) {
+      originParam = `origin=${uLat.toFixed(6)},${uLng.toFixed(6)}&`;
+    }
+  }
+
+  // Bước 2: Kiểm tra tọa độ trước khi dùng làm destination
+  // Chỉ dùng lat,lng khi tọa độ thực sự được xác thực khớp đúng địa chỉ của quán và nằm trong phạm vi Quy Nhơn.
+  // Nếu tọa độ chỉ là ước lượng/mặc định hoặc không khớp địa chỉ trên bản đồ, hãy ưu tiên chuỗi địa chỉ đã chuẩn hóa.
+  const isVerifiedCoords = isStoreCoordinatesVerified(store);
+
+  let destinationParam = '';
+  if (isVerifiedCoords) {
+    const rawLat = (store.latitude !== undefined && store.latitude !== null) ? store.latitude : store.lat;
+    const rawLng = (store.longitude !== undefined && store.longitude !== null) ? store.longitude : store.lng;
+    destinationParam = `destination=${Number(rawLat).toFixed(6)},${Number(rawLng).toFixed(6)}`;
+  } else {
+    destinationParam = `destination=${encodeURIComponent(fullDestinationAddress)}`;
+  }
+
+  const placeId = store.googlePlaceId || store.placeId;
+  const hasPlaceId = placeId && String(placeId).startsWith('ChIJ') && !String(placeId).startsWith('ChIJ_food_');
+  const placeIdParam = (hasPlaceId && isVerifiedCoords) ? `&destination_place_id=${placeId}` : '';
+
+  return `https://www.google.com/maps/dir/?api=1&${originParam}${destinationParam}${placeIdParam}`;
+}
+
 if (typeof window !== "undefined") {
   window.PERMANENTLY_CLOSED_BLACKLIST = PERMANENTLY_CLOSED_BLACKLIST;
   window.PERMANENTLY_CLOSED_KEYWORDS = PERMANENTLY_CLOSED_KEYWORDS;
@@ -1436,6 +1598,10 @@ if (typeof window !== "undefined") {
   window.VERIFIED_SHOPEE_BRANDS = VERIFIED_SHOPEE_BRANDS;
   window.hasShopeeDelivery = hasShopeeDelivery;
   window.classifyFood = classifyFood;
+  window.normalizeStoreAddress = normalizeStoreAddress;
+  window.cleanRestaurantNameForMaps = cleanRestaurantNameForMaps;
+  window.isStoreCoordinatesVerified = isStoreCoordinatesVerified;
+  window.buildGoogleMapsDirectionsUrl = buildGoogleMapsDirectionsUrl;
 }
 
 const APP_DATA = {
@@ -1444,6 +1610,8 @@ const APP_DATA = {
   isFakeDummyFood: isFakeDummyFood,
   evaluateGoogleMapStatus: evaluateGoogleMapStatus,
   hasShopeeDelivery: hasShopeeDelivery,
+  buildGoogleMapsDirectionsUrl: buildGoogleMapsDirectionsUrl,
+  isStoreCoordinatesVerified: isStoreCoordinatesVerified,
   homeLocation: {
     cityId: "quynhon",
     name: "Quy Nhơn",

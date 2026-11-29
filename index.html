@@ -33,7 +33,7 @@
   <link  rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=3.7.9" />
+  <link rel="stylesheet" href="css/style.css?v=3.8.0" />
 
   <style>
     /* ── Complete scrollbar elimination for modal & chips ── */
@@ -1216,39 +1216,24 @@
       </div>
     </div>
 
-    <!-- Actions -->
+    <!-- Actions: Dẫn đường đúng quán đã chọn bằng hàm buildGoogleMapsDirectionsUrl duy nhất -->
     <div class="space-y-2">
-      <!-- 1. Google Maps Navigation by Exact ShopeeFood Address (Primary) -->
+      <!-- Nút dẫn đường duy nhất tới quán đã chọn -->
       <button id="gmaps-modal-confirm-btn"
-        class="w-full py-2.5 px-3 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-xl font-extrabold text-xs shadow-md shadow-emerald-200 transition active:scale-95 cursor-pointer flex flex-col items-center justify-center gap-0.5">
-        <div class="flex items-center gap-1.5">
-          <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
-          <span>Dẫn đường từ vị trí hiện tại</span>
-        </div>
-        <span id="gmaps-modal-dest-hint" class="text-[10px] text-emerald-100 font-normal truncate max-w-[280px]">Vị trí của bạn ➔ Tên quán</span>
+        class="w-full py-3 px-4 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-xl font-black text-xs sm:text-sm shadow-md shadow-emerald-200 transition active:scale-95 cursor-pointer flex items-center justify-center gap-2">
+        <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+        <span>Dẫn đường Google Maps</span>
       </button>
 
-      <!-- 2. Extra actions: GPS Coords Navigation + Pin on Maps + In-App Map -->
-      <div class="grid grid-cols-3 gap-1.5">
-        <button id="gmaps-modal-gps-btn"
-          class="py-2 px-1 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl font-bold text-[11px] transition cursor-pointer flex flex-col items-center justify-center gap-0.5" title="Dẫn đường theo tọa độ vệ tinh GPS">
-          <span>🎯 Dẫn GPS</span>
-        </button>
+      <!-- Nút phụ: Xem thông tin quán trên Google Maps -->
+      <button id="gmaps-modal-search-btn"
+        class="w-full py-2 px-3 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5" title="Xem hồ sơ và đánh giá quán trên Google Maps">
+        <span>📍 Xem thông tin quán trên Google Maps</span>
+      </button>
 
-        <button id="gmaps-modal-search-btn"
-          class="py-2 px-1 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl font-bold text-[11px] transition cursor-pointer flex flex-col items-center justify-center gap-0.5" title="Xem hồ sơ thông tin và đánh giá quán trên Google Maps">
-          <span>📍 Thông tin quán</span>
-        </button>
-
-        <button id="gmaps-modal-inapp-btn"
-          class="py-2 px-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 rounded-xl font-bold text-[11px] transition cursor-pointer flex flex-col items-center justify-center gap-0.5" title="Xem vị trí ngay trên bản đồ FoodFinder">
-          <span>🗺️ Bản đồ App</span>
-        </button>
-      </div>
-
-      <!-- Close -->
+      <!-- Đóng -->
       <button onclick="window.app.closeGoogleMapsModal()"
-        class="w-full py-1 text-stone-400 hover:text-stone-600 text-[11px] font-semibold transition cursor-pointer">
+        class="w-full py-1 text-stone-400 hover:text-stone-600 text-xs font-semibold transition cursor-pointer">
         Đóng
       </button>
     </div>
@@ -1876,18 +1861,18 @@
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics-compat.js"></script>
 
-<script src="js/crawler.js?v=3.7.9"></script>
-<script src="js/data.js?v=3.7.9"></script>
-<script src="js/audio.js?v=3.7.9"></script>
-<script src="js/taste.js?v=3.7.9"></script>
-<script src="js/swipe.js?v=3.7.9"></script>
-<script src="js/map.js?v=3.7.9"></script>
-<script src="js/reels.js?v=3.7.9"></script>
-<script src="js/chat.js?v=3.7.9"></script>
-<script src="js/auth.js?v=3.7.9"></script>
-<script src="js/data-loader.js?v=3.7.9"></script>
-<script src="js/grocery.js?v=3.7.9"></script>
-<script src="js/app.js?v=3.7.9"></script>
+<script src="js/crawler.js?v=3.8.0"></script>
+<script src="js/data.js?v=3.8.0"></script>
+<script src="js/audio.js?v=3.8.0"></script>
+<script src="js/taste.js?v=3.8.0"></script>
+<script src="js/swipe.js?v=3.8.0"></script>
+<script src="js/map.js?v=3.8.0"></script>
+<script src="js/reels.js?v=3.8.0"></script>
+<script src="js/chat.js?v=3.8.0"></script>
+<script src="js/auth.js?v=3.8.0"></script>
+<script src="js/data-loader.js?v=3.8.0"></script>
+<script src="js/grocery.js?v=3.8.0"></script>
+<script src="js/app.js?v=3.8.0"></script>
 
 <script>
 // ── Tab switcher for web-app layout ──
