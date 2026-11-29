@@ -1101,8 +1101,8 @@ const NON_SHOPEE_VENUE_PATTERNS = [
 function hasShopeeDelivery(food) {
   if (!food) return false;
 
-  // 1. Nếu quán được đánh dấu rõ ràng là KHÔNG có giao hàng ShopeeFood
-  if (food.hasShopeeDelivery === false || food.noShopeeDelivery === true) return false;
+  // 1. Quán được đánh dấu rõ ràng là KHÔNG có giao hàng ShopeeFood
+  if (food.noShopeeDelivery === true) return false;
 
   // 2. Kiểm tra bộ nhớ RAM từ Realtime Database Cache layer
   if (food.id && typeof window !== 'undefined' && window.shopStatusCacheManager) {
@@ -1110,41 +1110,26 @@ function hasShopeeDelivery(food) {
     if (rtdbCache && rtdbCache.hasShopeeDelivery === false) return false;
   }
 
-  // 3. Loại trừ các loại hình ẩm thực tại chỗ / buffet / giải trí / không thuộc dịch vụ giao hàng ShopeeFood
+  // 3. Loại trừ các loại hình ẩm thực tại chỗ / buffet / tiệc cưới / giải trí không phục vụ giao hàng ShopeeFood
   const restName = String(food.restaurant || food.name || "").toLowerCase();
   const address = String(food.address || "").toLowerCase();
   const cat = String(food.category || "").toLowerCase();
   const fullText = `${restName} ${address} ${cat}`;
 
-  if (NON_SHOPEE_VENUE_PATTERNS.some(pat => pat.test(fullText))) {
-    return false;
-  }
-
-  // 4. Kiểm tra chuỗi thương hiệu ShopeeFood lớn đã xác thực (KFC, Jollibee, Lotteria, Phúc Long, Highlands...)
   const isVerifiedBrand = VERIFIED_SHOPEE_BRANDS.some(b => fullText.includes(b));
-
-  // 5. Kiểm tra thông tin hoạt động ShopeeFood:
-  // Nếu quán không có đánh giá (rating <= 0), không có lượt review (reviewCount <= 0) và không phải thương hiệu lớn
-  // -> Đây là địa điểm ăn uống tại chỗ/vỉa hè thuần túy từ Foody, không có gian hàng ShopeeFood Delivery hoạt động
-  const rawRating = Number(food.rating) || 0;
-  const rawReviews = Number(food.reviewCount || food.totalReviews || food.reviews) || 0;
-  if (!isVerifiedBrand && !food.isShopeeVerified && (rawRating <= 0 || isNaN(rawRating)) && rawReviews <= 0) {
+  if (!isVerifiedBrand && NON_SHOPEE_VENUE_PATTERNS.some(pat => pat.test(fullText))) {
     return false;
   }
 
-  // 6. Kiểm tra liên kết giao hàng hợp lệ:
-  // Nếu deliveryUrl rỗng hoặc chứa trang tìm kiếm / lỗi, và không phải thương hiệu lớn
-  const deliveryUrl = String(food.deliveryUrl || food.deliverySearchUrl || "");
-  if (!isVerifiedBrand && !food.isShopeeVerified) {
-    if (!deliveryUrl || deliveryUrl.includes("danh-sach-dia-diem") || !deliveryUrl.includes("shopeefood.vn/")) {
-      return false;
-    }
-  }
+  // 4. Nhận diện quán thuộc ShopeeFood theo cờ chuẩn hóa thống nhất hoặc nguồn dữ liệu (Yêu cầu 2)
+  if (food.isShopeeFood === true) return true;
+  if (food.hasShopeeDelivery === true || food.isShopeeVerified === true || isVerifiedBrand) return true;
+  if (food.source === 'ShopeeFood' || food.deliveryPlatform === 'ShopeeFood') return true;
 
-  // 7. Được xác thực có giao hàng ShopeeFood
-  if (food.hasShopeeDelivery === true || food.isShopeeVerified === true || isVerifiedBrand) {
-    return true;
-  }
+  const deliveryUrl = String(food.deliveryUrl || food.deliverySearchUrl || "");
+  if (deliveryUrl.includes("shopeefood.vn/")) return true;
+
+  if (Array.isArray(food.tags) && food.tags.some(t => /shopee/i.test(t))) return true;
 
   return false;
 }
@@ -5441,7 +5426,10 @@ const APP_DATA = {
           "mood_tags": [],
           "best_mood": "sweet"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1178627,
@@ -5647,7 +5635,10 @@ const APP_DATA = {
           ],
           "best_mood": "stress"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1236019,
@@ -5859,7 +5850,10 @@ const APP_DATA = {
           ],
           "best_mood": "sweet"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177055,
@@ -6106,7 +6100,10 @@ const APP_DATA = {
           ],
           "best_mood": "sweet"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 45281,
@@ -6155,18 +6152,19 @@ const APP_DATA = {
         "#ỐcBiển",
         "#HảiSảnQuyNhơn",
         "#ĐặcSảnQuyNhơn",
-        "#ĂnVặtĐêm"
+        "#ĂnVặtĐêm",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#nổi_tiếng",
         "#ngon_rẻ"
       ],
       "hotline": "+84 905 558 234",
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "ShopeeFood",
       "gmapsVerified": true,
       "priceMin": 20000,
       "priceMax": 60000,
-      "hasShopeeDelivery": false,
+      "hasShopeeDelivery": true,
       "mealTimes": [
         "dinner",
         "late_night"
@@ -6183,8 +6181,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=%E1%BB%90c%20Hoa",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=%E1%BB%90c%20Hoa",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -6553,7 +6551,9 @@ const APP_DATA = {
         "budget": 52.9,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 8,
@@ -6594,7 +6594,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhXèoTômNhảy",
         "#BánhXèoAnhVũ",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -7011,7 +7012,9 @@ const APP_DATA = {
         "budget": 85.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 12,
@@ -7053,7 +7056,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnChảCá",
         "#BúnChảCáPhượngTèo",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -7407,7 +7411,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 18,
@@ -7446,7 +7452,8 @@ const APP_DATA = {
         "#LẩuNóngHổi",
         "#LẩuQuyNhơn",
         "#CháoẾchSingapore",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -7809,7 +7816,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 22,
@@ -7849,7 +7858,8 @@ const APP_DATA = {
         "#ĂnVặtQuyNhơn",
         "#ĐặcSảnĐườngPhố",
         "#BánhXèoTômNhảy",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -8266,7 +8276,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 21,
@@ -8305,7 +8317,8 @@ const APP_DATA = {
         "#ĂnVặtQuyNhơn",
         "#ĐặcSảnĐườngPhố",
         "#RiversideRestaurant",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -8717,7 +8730,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 28,
@@ -8758,7 +8773,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhXèoTômNhảy",
         "#BánhXèoCâyMe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -9139,8 +9155,8 @@ const APP_DATA = {
         "crunchy",
         "salty"
       ],
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -9153,8 +9169,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20X%C3%A8o%20C%C3%A2y%20Me",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20X%C3%A8o%20C%C3%A2y%20Me",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -9175,7 +9191,9 @@ const APP_DATA = {
         "budget": 90.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 24,
@@ -9217,7 +9235,8 @@ const APP_DATA = {
         "#BánhXèoTômNhảy",
         "#ViewBiển",
         "#BánhXèoMực",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -9627,7 +9646,9 @@ const APP_DATA = {
         "budget": 55.0,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 7,
@@ -9668,7 +9689,8 @@ const APP_DATA = {
         "#ĂnVặtQuyNhơn",
         "#ĐặcSảnĐườngPhố",
         "#BánhHỏiCháoLòng",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -10088,7 +10110,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 40,
@@ -10130,7 +10154,8 @@ const APP_DATA = {
         "#XìXèo",
         "#NemChảChợHuyện",
         "#NemChảLợi",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -10556,7 +10581,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 42,
@@ -10599,7 +10626,8 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#BánhBèoQuyNhơn",
         "#SinhTốKimĐình",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -11015,7 +11043,9 @@ const APP_DATA = {
         "budget": 77.1,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 46,
@@ -11057,7 +11087,8 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ỐcBiển",
         "#ỐcHảoHảo",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -11465,7 +11496,9 @@ const APP_DATA = {
         "budget": 58.6,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44,
@@ -11506,7 +11539,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhXèoTômNhảy",
         "#BánhXèoChảoNgọcLiên",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -11924,7 +11958,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 49,
@@ -11964,7 +12000,8 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#GreenCafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -12377,7 +12414,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 31,
@@ -12419,7 +12458,8 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#TràSữa",
         "#TràSữaBobapop",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -12837,7 +12877,9 @@ const APP_DATA = {
         "budget": 84.3,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 47,
@@ -12880,7 +12922,8 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#TràSữa",
         "#ViewCoffee",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -13297,7 +13340,9 @@ const APP_DATA = {
         "budget": 80.7,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 50,
@@ -13698,7 +13743,7 @@ const APP_DATA = {
           "best_mood": "refreshing"
         }
       ],
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "deliverySearchUrl": "",
       "gmapsVerified": true,
       "gmapsName": "Hải Sản Quy Nhơn - 48 Xuân Diệu - Lộc Biển",
@@ -13748,7 +13793,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 55,
@@ -13791,7 +13838,8 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ỐcBiển",
         "#QUÁNANNFOODS",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -14199,7 +14247,9 @@ const APP_DATA = {
         "budget": 52.9,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 57,
@@ -14243,7 +14293,8 @@ const APP_DATA = {
         "#LẩuQuyNhơn",
         "#ỐcBiển",
         "#LẩuBòAKING",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -14659,7 +14710,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 14.3,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 68,
@@ -14700,7 +14753,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhXèoTômNhảy",
         "#BánhXèoTháiHoà",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -15118,7 +15172,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 63,
@@ -15159,7 +15215,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhXèoTômNhảy",
         "#BánhXèoGiònATốt",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -15576,7 +15633,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 71,
@@ -15617,7 +15676,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhXèoTômNhảy",
         "#BánhXèoTômNhảyAnhTú",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -16035,7 +16095,9 @@ const APP_DATA = {
         "budget": 90.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 70,
@@ -16076,7 +16138,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhXèoTômNhảy",
         "#BánhXèoCôSửu",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -16492,7 +16555,9 @@ const APP_DATA = {
         "budget": 85.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 79,
@@ -16533,7 +16598,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhXèoTômNhảy",
         "#BánhXèo",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -16950,7 +17016,9 @@ const APP_DATA = {
         "budget": 90.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 52,
@@ -17360,7 +17428,7 @@ const APP_DATA = {
           "best_mood": "refreshing"
         }
       ],
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "deliverySearchUrl": "",
       "gmapsVerified": true,
       "gmapsName": "Mực Khổng Lồ Quy Nhơn",
@@ -17408,7 +17476,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 81,
@@ -17808,7 +17878,7 @@ const APP_DATA = {
           "best_mood": "refreshing"
         }
       ],
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "deliverySearchUrl": "",
       "gmapsVerified": true,
       "gmapsName": "Tâm Food - Chuyên Đặc Sản Khô Và Tươi Bình Định",
@@ -17856,7 +17926,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 77,
@@ -17897,7 +17969,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhXèoTômNhảy",
         "#BánhXèoChảo",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -18315,7 +18388,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 96,
@@ -18354,7 +18429,8 @@ const APP_DATA = {
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
         "#BánhCanh",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -18705,7 +18781,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 95,
@@ -18746,7 +18824,8 @@ const APP_DATA = {
         "#ChillThưGiãn",
         "#KemBơ",
         "#TiệmBánhTinhHoa",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -19162,7 +19241,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 91,
@@ -19204,7 +19285,8 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#KemBơ",
         "#KemPop",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -19618,7 +19700,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 97,
@@ -19656,7 +19740,8 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#LikeKafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -20069,7 +20154,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 99,
@@ -20113,7 +20200,8 @@ const APP_DATA = {
         "#TràSữa",
         "#KhuNgôMây",
         "#BúpStation",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -20528,7 +20616,9 @@ const APP_DATA = {
         "budget": 80.7,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 100,
@@ -20568,7 +20658,8 @@ const APP_DATA = {
         "#CơmNgon",
         "#CơmTấm",
         "#CơmTấm173",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -20856,7 +20947,9 @@ const APP_DATA = {
         "budget": 60.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 105,
@@ -20897,7 +20990,8 @@ const APP_DATA = {
         "#XìXèo",
         "#BánhMì",
         "#BòNéPhạmGia",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -21313,7 +21407,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 107,
@@ -21356,7 +21452,8 @@ const APP_DATA = {
         "#NemChảChợHuyện",
         "#ViewBiển",
         "#BBQGarden",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -21779,7 +21876,9 @@ const APP_DATA = {
         "budget": 92.9,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 84,
@@ -21822,7 +21921,8 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#TràSữa",
         "#Chu’sCoffeeFruit",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -22238,7 +22338,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 112,
@@ -22281,7 +22383,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#KhuNgôMây",
         "#MonzaPizzaQuyNhơn",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -22690,7 +22793,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 75.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 89,
@@ -22733,7 +22838,8 @@ const APP_DATA = {
         "#ĂnVặtĐêm",
         "#KhuNgôMây",
         "#FaceQuán",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -23165,7 +23271,9 @@ const APP_DATA = {
         "budget": 90.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 115,
@@ -23203,7 +23311,8 @@ const APP_DATA = {
         "#ĐồChay",
         "#ThanhTịnh",
         "#CơmChayTâmThiện",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -23519,7 +23628,9 @@ const APP_DATA = {
         "budget": 73.0,
         "celebrate": 10.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 113,
@@ -23562,7 +23673,8 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#ĂnVặtĐêm",
         "#PuppyTea",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -23944,7 +24056,7 @@ const APP_DATA = {
           "best_mood": "sweet"
         }
       ],
-      "hasShopeeDelivery": false,
+      "hasShopeeDelivery": true,
       "gmapsVerified": true,
       "gmapsName": "Puppy cafe",
       "placeId": "ChIJl_4X35NsbzERYoX4PVDV-wI",
@@ -23957,7 +24069,7 @@ const APP_DATA = {
         "sour",
         "spicy"
       ],
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "dinner",
@@ -23974,8 +24086,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Puppy%20Tea",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Puppy%20Tea",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -23996,7 +24108,9 @@ const APP_DATA = {
         "budget": 82.9,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 98,
@@ -24037,7 +24151,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnBò",
         "#BúnBòHẻm",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -24389,7 +24504,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 116,
@@ -24431,7 +24548,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhHỏiCháoLòng",
         "#BánhHỏi",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -24851,7 +24969,9 @@ const APP_DATA = {
         "budget": 85.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 119,
@@ -24892,7 +25012,8 @@ const APP_DATA = {
         "#BúnĐậuMắmTôm",
         "#KhuNgôMây",
         "#ẨmThựcĐậu",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -25253,7 +25374,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 124,
@@ -25295,7 +25418,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhMì",
         "#PháLấuÔngHiệu",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -25718,7 +25842,9 @@ const APP_DATA = {
         "budget": 90.7,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 125,
@@ -25759,7 +25885,8 @@ const APP_DATA = {
         "#XìXèo",
         "#BánhMì",
         "#BòNé3Ngon",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -26176,7 +26303,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 103,
@@ -26216,7 +26345,8 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#TP66Cafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -26628,7 +26758,9 @@ const APP_DATA = {
         "budget": 85.0,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 122,
@@ -26671,7 +26803,8 @@ const APP_DATA = {
         "#BánhBèoQuyNhơn",
         "#KhuNgôMây",
         "#BánhBèo",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -27087,7 +27220,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 126,
@@ -27127,7 +27262,8 @@ const APP_DATA = {
         "#CơmNgon",
         "#CơmGàQuyNhơn",
         "#CơmGàTuyếtNhung",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -27418,7 +27554,9 @@ const APP_DATA = {
         "budget": 63.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 127,
@@ -27460,7 +27598,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnChảCá",
         "#BúnChảCáCôHạnh",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -27814,7 +27953,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 135,
@@ -28231,7 +28372,7 @@ const APP_DATA = {
           "best_mood": "refreshing"
         }
       ],
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "deliverySearchUrl": "",
       "gmapsVerified": true,
       "gmapsName": "Kichi-Kichi An Dương Vương Bình Định",
@@ -28279,7 +28420,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 57.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 155,
@@ -28317,7 +28460,8 @@ const APP_DATA = {
         "#ĐồChay",
         "#ThanhTịnh",
         "#CơmChayHiểnNam",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -28634,7 +28778,9 @@ const APP_DATA = {
         "budget": 73.0,
         "celebrate": 10.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 159,
@@ -28676,7 +28822,8 @@ const APP_DATA = {
         "#XìXèo",
         "#NemChảChợHuyện",
         "#SamBBQ",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -29096,7 +29243,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 145,
@@ -29138,7 +29287,8 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ỐcBiển",
         "#ỐcBiểnMai",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -29545,7 +29695,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 180,
@@ -29585,7 +29737,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#KhuNgôMây",
         "#HannamKoreanFood",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -29998,7 +30151,9 @@ const APP_DATA = {
         "budget": 85.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 181,
@@ -30040,7 +30195,8 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ỐcBiển",
         "#ỐcThoa",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -30448,7 +30604,9 @@ const APP_DATA = {
         "budget": 52.9,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 179,
@@ -30487,7 +30645,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#MìCay",
         "#MìCaySasinQuyNhơn",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -30844,7 +31003,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 184,
@@ -30886,7 +31047,8 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ỐcBiển",
         "#ỐcBụp",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -31293,7 +31455,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 185,
@@ -31335,7 +31499,8 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ỐcBiển",
         "#QuánỐcNón",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -31743,7 +31908,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 191,
@@ -31785,7 +31952,8 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ỐcBiển",
         "#QuánỐcChangChang",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -32193,7 +32361,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 186,
@@ -32236,7 +32406,8 @@ const APP_DATA = {
         "#ỐcBiển",
         "#ViewBiển",
         "#ỐcMẹtQuyNhơn",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -32643,7 +32814,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 187,
@@ -32685,7 +32858,8 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ỐcBiển",
         "#ỐcBiểnHaiLan",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -33093,7 +33267,9 @@ const APP_DATA = {
         "budget": 52.9,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 193,
@@ -33136,7 +33312,8 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ỐcBiển",
         "#BúnRiêuỐcCá",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -33552,7 +33729,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 203,
@@ -33595,7 +33774,8 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#GhẹQuyNhơn",
         "#QuánGhẹ23",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -34003,7 +34183,9 @@ const APP_DATA = {
         "budget": 55.0,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 215,
@@ -34045,7 +34227,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnChảCá",
         "#BúnCáCôHạnh",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -34400,7 +34583,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 208,
@@ -34441,7 +34626,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnChảCá",
         "#ChâuLoan",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -34794,7 +34980,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 222,
@@ -34836,7 +35024,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnSứaQuyNhơn",
         "#TiệmĂnBàHảo",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -35188,7 +35377,9 @@ const APP_DATA = {
         "budget": 75.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 213,
@@ -35228,7 +35419,8 @@ const APP_DATA = {
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
         "#ÚTHẠNH",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -35643,7 +35835,9 @@ const APP_DATA = {
         "budget": 58.6,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 219,
@@ -35684,7 +35878,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnChảCá",
         "#QuánCôHồng",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -36044,7 +36239,9 @@ const APP_DATA = {
         "budget": 72.5,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 225,
@@ -36086,7 +36283,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnChảCá",
         "#BúnCáHồThị",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -36439,7 +36637,9 @@ const APP_DATA = {
         "budget": 72.5,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 228,
@@ -36481,7 +36681,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnChảCá",
         "#BúnCáToànHà",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -36835,7 +37036,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 230,
@@ -36877,7 +37080,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnChảCá",
         "#BúnVănHùng",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -37232,7 +37436,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 232,
@@ -37273,7 +37479,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnBò",
         "#QUÁNBÚNCÔTÂM",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -37624,7 +37831,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 231,
@@ -37665,7 +37874,8 @@ const APP_DATA = {
         "#BánhCanh",
         "#KhuNgôMây",
         "#BánhCanhHẹ",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -38016,7 +38226,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 233,
@@ -38060,7 +38272,8 @@ const APP_DATA = {
         "#TràSữa",
         "#KhuNgôMây",
         "#RUTO",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -38477,7 +38690,9 @@ const APP_DATA = {
         "budget": 80.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 239,
@@ -38518,7 +38733,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnBò",
         "#BúnBòHuế6Lùn",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -38870,7 +39086,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244,
@@ -38911,7 +39129,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#MìQuảng",
         "#MìQuảng32",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -39336,7 +39555,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 238,
@@ -39377,7 +39598,8 @@ const APP_DATA = {
         "#CơmGàQuyNhơn",
         "#KhuNgôMây",
         "#CơmGà89",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -39670,7 +39892,9 @@ const APP_DATA = {
         "budget": 68.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 247,
@@ -39711,7 +39935,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnBò",
         "#BúnBòHuếAHoài",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -40062,7 +40287,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 240,
@@ -40104,7 +40331,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnRạm",
         "#BúnTôm",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -40457,7 +40685,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 254,
@@ -40498,7 +40728,8 @@ const APP_DATA = {
         "#ĂnVặtQuyNhơn",
         "#ĐặcSảnĐườngPhố",
         "#BánhHỏiCháoLòng",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -40919,7 +41150,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 260,
@@ -40963,7 +41196,8 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ỐcBiển",
         "#BánhHỏiCháoLòng",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -41378,7 +41612,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257,
@@ -41419,7 +41655,8 @@ const APP_DATA = {
         "#ĂnVặtQuyNhơn",
         "#ĐặcSảnĐườngPhố",
         "#BánhHỏiCháoLòng",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -41840,7 +42077,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 261,
@@ -41882,7 +42121,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhHỏiCháoLòng",
         "#HoàngKimQuán",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -42302,7 +42542,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 268,
@@ -42341,7 +42583,8 @@ const APP_DATA = {
         "#ThanhTịnh",
         "#KhuNgôMây",
         "#LẩuChayThiệnDuyên",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -42658,7 +42901,9 @@ const APP_DATA = {
         "budget": 73.0,
         "celebrate": 10.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 265,
@@ -42700,7 +42945,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhHỏiCháoLòng",
         "#QuánNẫu",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -43120,7 +43366,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 269,
@@ -43159,7 +43407,8 @@ const APP_DATA = {
         "#LẩuNóngHổi",
         "#LẩuQuyNhơn",
         "#LẩuGàLáÉTaoNgộQuán",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -43520,7 +43769,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 281,
@@ -43559,7 +43810,8 @@ const APP_DATA = {
         "#ThanhTịnh",
         "#KhuNgôMây",
         "#ẨmThựcChayPhápLuân",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -43868,7 +44120,9 @@ const APP_DATA = {
         "budget": 76.0,
         "celebrate": 10.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 274,
@@ -43908,7 +44162,8 @@ const APP_DATA = {
         "#LẩuNóngHổi",
         "#LẩuQuyNhơn",
         "#LẩuBòHiềnHoà",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -44261,7 +44516,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 279,
@@ -44300,7 +44557,8 @@ const APP_DATA = {
         "#EatClean",
         "#Healthy",
         "#GreenMart",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -44720,7 +44978,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 283,
@@ -44764,7 +45024,8 @@ const APP_DATA = {
         "#LẩuQuyNhơn",
         "#ỐcBiển",
         "#DÊKHÔNGTÊN",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -45180,7 +45441,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 282,
@@ -45220,7 +45483,8 @@ const APP_DATA = {
         "#ĂnVặtQuyNhơn",
         "#ĐặcSảnĐườngPhố",
         "#NẫuCuốn",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -45630,7 +45894,9 @@ const APP_DATA = {
         "budget": 92.9,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 285,
@@ -45667,7 +45933,8 @@ const APP_DATA = {
       "tags": [
         "#ĐồChay",
         "#ThanhTịnh",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -45982,7 +46249,9 @@ const APP_DATA = {
         "budget": 70.0,
         "celebrate": 10.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 289,
@@ -46021,7 +46290,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#MìCay",
         "#Pepa’sKitchen",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -46376,7 +46646,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 288,
@@ -46419,7 +46691,8 @@ const APP_DATA = {
         "#CuaHuỳnhĐế",
         "#KhuNgôMây",
         "#GánhCuaMợÚt",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -46828,7 +47101,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 57.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 287,
@@ -46867,7 +47142,8 @@ const APP_DATA = {
         "#LẩuNóngHổi",
         "#LẩuQuyNhơn",
         "#ẾchXanhQuyNhơn",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -47229,7 +47505,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 293,
@@ -47272,7 +47550,8 @@ const APP_DATA = {
         "#ĂnVặtĐêm",
         "#KhuNgôMây",
         "#TiệmBéBòn",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -47705,7 +47984,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 296,
@@ -47747,7 +48028,8 @@ const APP_DATA = {
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
         "#NemChảChợHuyện",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -48173,7 +48455,9 @@ const APP_DATA = {
         "budget": 85.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 294,
@@ -48216,7 +48500,8 @@ const APP_DATA = {
         "#ĂnVặtĐêm",
         "#KhuNgôMây",
         "#ĂnVặtSáuLượng",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -48648,7 +48933,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 297,
@@ -48691,7 +48978,8 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#KemBơ",
         "#Jolly",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -49104,7 +49392,9 @@ const APP_DATA = {
         "budget": 82.9,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 298,
@@ -49149,7 +49439,8 @@ const APP_DATA = {
         "#TràSữa",
         "#KhuNgôMây",
         "#TràSữaNướngĐàiLoan",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -49562,7 +49853,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 299,
@@ -49605,7 +49898,8 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#KemBơ",
         "#KemBơALoo",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -50021,7 +50315,9 @@ const APP_DATA = {
         "budget": 82.9,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 300,
@@ -50064,7 +50360,8 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#KemBơ",
         "#KemBơSầuRiêngMỹTài",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -50481,7 +50778,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 301,
@@ -50525,7 +50824,8 @@ const APP_DATA = {
         "#KemBơ",
         "#KhuNgôMây",
         "#TiệmTràNhàBo",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -50941,7 +51241,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 302,
@@ -50985,7 +51287,8 @@ const APP_DATA = {
         "#KemBơ",
         "#KhuNgôMây",
         "#TràSữaPozaaTea",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -51400,7 +51703,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 303,
@@ -51443,7 +51748,8 @@ const APP_DATA = {
         "#TràSữa",
         "#KhuNgôMây",
         "#TràSữaVieTea",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -51853,7 +52159,9 @@ const APP_DATA = {
         "budget": 84.3,
         "celebrate": 0.0,
         "date": 75.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 304,
@@ -51896,7 +52204,8 @@ const APP_DATA = {
         "#TràSữa",
         "#KhuNgôMây",
         "#TràSữaNọng",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -52311,7 +52620,9 @@ const APP_DATA = {
         "budget": 82.9,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 305,
@@ -52354,7 +52665,8 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#TràSữa",
         "#ThanhTrà",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -52764,7 +53076,9 @@ const APP_DATA = {
         "budget": 90.7,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 306,
@@ -52811,7 +53125,8 @@ const APP_DATA = {
         "#ỐcBiển",
         "#KhuNgôMây",
         "#ỐcUmKemFlan",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "sideRibbon": [
         "#hot",
@@ -53229,7 +53544,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 667038,
@@ -53256,14 +53573,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#SantorinoCafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -53277,8 +53595,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Santorino%20Cafe",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Santorino%20Cafe",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -53653,7 +53971,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 704123,
@@ -53681,18 +54001,19 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#TràSữa",
         "#TràSữaBobapop",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
+      "hasShopeeDelivery": true,
       "isShopeeVerified": true,
-      "deliveryPlatform": "Tại chỗ & Mang về",
-      "deliverySearchUrl": "",
-      "deliveryUrl": "",
+      "deliveryPlatform": "ShopeeFood",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Tr%C3%A0%20S%E1%BB%AFa%20Bobapop",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Tr%C3%A0%20S%E1%BB%AFa%20Bobapop",
       "mealTimes": [
         "afternoon"
       ],
@@ -54081,7 +54402,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 749163,
@@ -54108,14 +54431,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#YQCafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -54129,8 +54453,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=YQ%20Cafe",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=YQ%20Cafe",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -54505,7 +54829,9 @@ const APP_DATA = {
         "budget": 84.3,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 312333,
@@ -54532,14 +54858,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#ChấtCafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -54553,8 +54880,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ch%E1%BA%A5t%20Cafe",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ch%E1%BA%A5t%20Cafe",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -54928,7 +55255,9 @@ const APP_DATA = {
         "budget": 82.9,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 633361,
@@ -54955,15 +55284,16 @@ const APP_DATA = {
         "#TràSữaQuyNhơn",
         "#ĐồNgọt",
         "#MộcTràCafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -54977,8 +55307,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=M%E1%BB%99c%20Tr%C3%A0%20Cafe",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=M%E1%BB%99c%20Tr%C3%A0%20Cafe",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -55352,7 +55682,9 @@ const APP_DATA = {
         "budget": 85.0,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 667918,
@@ -55379,15 +55711,16 @@ const APP_DATA = {
         "#TràSữaQuyNhơn",
         "#ĐồNgọt",
         "#BoboStation",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -55400,8 +55733,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Bobo%20Station",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Bobo%20Station",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -55776,7 +56109,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 679645,
@@ -55803,15 +56138,16 @@ const APP_DATA = {
         "#TràSữaQuyNhơn",
         "#ĐồNgọt",
         "#ThePalaceTea",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -55824,8 +56160,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=The%20Palace%20Tea",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=The%20Palace%20Tea",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -56200,7 +56536,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 731732,
@@ -56227,18 +56565,19 @@ const APP_DATA = {
         "#TràSữaQuyNhơn",
         "#ĐồNgọt",
         "#HeekcaaQuyNhơn",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
+      "hasShopeeDelivery": true,
       "isShopeeVerified": true,
-      "deliveryPlatform": "Tại chỗ & Mang về",
-      "deliverySearchUrl": "",
-      "deliveryUrl": "",
+      "deliveryPlatform": "ShopeeFood",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Heekcaa%20Quy%20Nh%C6%A1n",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Heekcaa%20Quy%20Nh%C6%A1n",
       "mealTimes": [
         "afternoon"
       ],
@@ -56626,7 +56965,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 634777,
@@ -56653,14 +56994,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#Silent",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -56674,8 +57016,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Silent",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Silent",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -57049,7 +57391,9 @@ const APP_DATA = {
         "budget": 82.9,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 187378,
@@ -57076,14 +57420,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#CountryCoffeeTea",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -57097,8 +57442,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Country%20Coffee%20%26%20Tea",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Country%20Coffee%20%26%20Tea",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -57473,7 +57818,9 @@ const APP_DATA = {
         "budget": 84.3,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 290891,
@@ -57500,14 +57847,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#KhuNgôMây",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -57521,8 +57869,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Phams%20House%20Coffee%20%26%20Tea",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Phams%20House%20Coffee%20%26%20Tea",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -57896,7 +58244,9 @@ const APP_DATA = {
         "budget": 87.1,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 225307,
@@ -57923,14 +58273,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#InnCafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -57944,8 +58295,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Inn%20Cafe",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Inn%20Cafe",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -58320,7 +58671,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 628142,
@@ -58348,14 +58701,15 @@ const APP_DATA = {
         "#ChillThưGiãn",
         "#ỐcBiển",
         "#KENSI",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "snack"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "dinner"
@@ -58372,8 +58726,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=KENSI",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=KENSI",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -58748,7 +59102,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 934194,
@@ -58774,14 +59130,15 @@ const APP_DATA = {
       "tags": [
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -58795,8 +59152,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Festina%20Lente%20Restaurant%20%26%20Coffee",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Festina%20Lente%20Restaurant%20%26%20Coffee",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -59169,7 +59526,9 @@ const APP_DATA = {
         "budget": 77.1,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 241338,
@@ -59196,15 +59555,16 @@ const APP_DATA = {
         "#TràSữaQuyNhơn",
         "#ĐồNgọt",
         "#BảoVânIceCreamTea",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -59217,8 +59577,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%E1%BA%A3o%20V%C3%A2n%20Ice%20Cream%20%26%20Tea",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%E1%BA%A3o%20V%C3%A2n%20Ice%20Cream%20%26%20Tea",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -59593,7 +59953,9 @@ const APP_DATA = {
         "budget": 90.7,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 210511,
@@ -59621,15 +59983,16 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#KemBơ",
         "#KemMisu",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -59642,8 +60005,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Kem%20Misu",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Kem%20Misu",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -60019,7 +60382,9 @@ const APP_DATA = {
         "budget": 82.9,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 146405,
@@ -60046,14 +60411,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#EspressoCoffee",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -60067,8 +60433,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Espresso%20Coffee",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Espresso%20Coffee",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -60443,7 +60809,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 688044,
@@ -60471,15 +60839,16 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#TràSữa",
         "#TràSữaHolika",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -60492,8 +60861,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Tr%C3%A0%20S%E1%BB%AFa%20Holika",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Tr%C3%A0%20S%E1%BB%AFa%20Holika",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -60869,7 +61238,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 229359,
@@ -60896,14 +61267,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#MituCafeTakeAway",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -60917,8 +61289,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Mitu%20Cafe%20Take%20Away",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Mitu%20Cafe%20Take%20Away",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -61291,7 +61663,9 @@ const APP_DATA = {
         "budget": 77.1,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 679974,
@@ -61319,15 +61693,16 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#TràSữa",
         "#MingTea",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -61340,8 +61715,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ming%20Tea",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ming%20Tea",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -61716,7 +62091,9 @@ const APP_DATA = {
         "budget": 82.9,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 630466,
@@ -61743,14 +62120,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#UniCafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -61764,8 +62142,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Uni%20Cafe",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Uni%20Cafe",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -62139,7 +62517,9 @@ const APP_DATA = {
         "budget": 85.0,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 210135,
@@ -62167,15 +62547,16 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#KemBơ",
         "#KemThuỷVân",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -62188,8 +62569,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Kem%20Thu%E1%BB%B7%20V%C3%A2n",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Kem%20Thu%E1%BB%B7%20V%C3%A2n",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -62565,7 +62946,9 @@ const APP_DATA = {
         "budget": 82.9,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 225418,
@@ -62592,14 +62975,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#1990Cafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -62613,8 +62997,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=1990%20Cafe",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=1990%20Cafe",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -62988,7 +63372,9 @@ const APP_DATA = {
         "budget": 87.1,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242874,
@@ -63015,14 +63401,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#GardenCafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -63036,8 +63423,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Garden%20Cafe",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Garden%20Cafe",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -63411,7 +63798,9 @@ const APP_DATA = {
         "budget": 85.0,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 715055,
@@ -63438,15 +63827,16 @@ const APP_DATA = {
         "#TràSữaQuyNhơn",
         "#ĐồNgọt",
         "#DaisuteeMilktea",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -63459,8 +63849,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Daisutee%20Milktea",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Daisutee%20Milktea",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -63835,7 +64225,9 @@ const APP_DATA = {
         "budget": 90.7,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 711078,
@@ -63862,15 +64254,16 @@ const APP_DATA = {
         "#TràSữaQuyNhơn",
         "#ĐồNgọt",
         "#TràTiênHưởng",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -63883,8 +64276,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Tr%C3%A0%20Ti%C3%AAn%20H%C6%B0%E1%BB%9Fng",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Tr%C3%A0%20Ti%C3%AAn%20H%C6%B0%E1%BB%9Fng",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -64259,7 +64652,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 663638,
@@ -64286,14 +64681,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#ChấtCafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -64307,8 +64703,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ch%E1%BA%A5t%20Cafe",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ch%E1%BA%A5t%20Cafe",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -64682,7 +65078,9 @@ const APP_DATA = {
         "budget": 80.7,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 713639,
@@ -64709,14 +65107,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#TầmCafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -64730,8 +65129,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=T%E1%BA%A7m%20Cafe",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=T%E1%BA%A7m%20Cafe",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -65106,7 +65505,9 @@ const APP_DATA = {
         "budget": 84.3,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 757867,
@@ -65134,15 +65535,16 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#TràSữa",
         "#TràSữaOchaHouse",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -65155,8 +65557,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Tr%C3%A0%20S%E1%BB%AFa%20Ocha%20House",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Tr%C3%A0%20S%E1%BB%AFa%20Ocha%20House",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -65531,7 +65933,9 @@ const APP_DATA = {
         "budget": 82.9,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 290298,
@@ -65558,14 +65962,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#Passion",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -65579,8 +65984,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Passion",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Passion",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -65953,7 +66358,9 @@ const APP_DATA = {
         "budget": 81.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 688065,
@@ -65980,14 +66387,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#NgõCoffeeMilktea",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -66001,8 +66409,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ng%C3%B5%20Coffee%20%26%20Milktea",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ng%C3%B5%20Coffee%20%26%20Milktea",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -66376,7 +66784,9 @@ const APP_DATA = {
         "budget": 85.0,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 688616,
@@ -66404,15 +66814,16 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#TràSữa",
         "#TràSữaGoky",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -66425,8 +66836,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Tr%C3%A0%20S%E1%BB%AFa%20Goky",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Tr%C3%A0%20S%E1%BB%AFa%20Goky",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -66802,7 +67213,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 869708,
@@ -66829,15 +67242,16 @@ const APP_DATA = {
         "#TràSữaQuyNhơn",
         "#ĐồNgọt",
         "#ChanTea",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -66850,8 +67264,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Chan%20Tea",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Chan%20Tea",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -67226,7 +67640,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 133681,
@@ -67254,7 +67670,8 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ỐcBiển",
         "#TràSữaCool",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "hangout",
@@ -67262,8 +67679,8 @@ const APP_DATA = {
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "dinner"
@@ -67279,8 +67696,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Tr%C3%A0%20S%E1%BB%AFa%20Cool",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Tr%C3%A0%20S%E1%BB%AFa%20Cool",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -67655,7 +68072,9 @@ const APP_DATA = {
         "budget": 85.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 642975,
@@ -67682,14 +68101,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#XómNúi",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -67703,8 +68123,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=X%C3%B3m%20N%C3%BAi",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=X%C3%B3m%20N%C3%BAi",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -68079,7 +68499,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 234247,
@@ -68106,15 +68528,16 @@ const APP_DATA = {
         "#TràSữaQuyNhơn",
         "#ĐồNgọt",
         "#Haru",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -68127,8 +68550,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Haru",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Haru",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -68503,7 +68926,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 233858,
@@ -68531,15 +68956,16 @@ const APP_DATA = {
         "#ĐồNgọt",
         "#KemBơ",
         "#KemNgọcTrâm",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -68552,8 +68978,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Kem%20Ng%E1%BB%8Dc%20Tr%C3%A2m",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Kem%20Ng%E1%BB%8Dc%20Tr%C3%A2m",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -68930,7 +69356,9 @@ const APP_DATA = {
         "budget": 84.3,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 628975,
@@ -68957,14 +69385,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#SundayCoffee",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -68978,8 +69407,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Sunday%20Coffee",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Sunday%20Coffee",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -69354,7 +69783,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 279727,
@@ -69381,14 +69812,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#NhơnCafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -69402,8 +69834,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nh%C6%A1n%20Cafe",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nh%C6%A1n%20Cafe",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -69778,7 +70210,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 236299,
@@ -69805,14 +70239,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#FACafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -69826,8 +70261,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=FA%20Cafe",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=FA%20Cafe",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -70202,7 +70637,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686823,
@@ -70229,14 +70666,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#ThuỷMộcCafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -70250,8 +70688,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Thu%E1%BB%B7%20M%E1%BB%99c%20Cafe",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Thu%E1%BB%B7%20M%E1%BB%99c%20Cafe",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -70626,7 +71064,9 @@ const APP_DATA = {
         "budget": 86.4,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 146816,
@@ -70653,15 +71093,16 @@ const APP_DATA = {
         "#TràSữaQuyNhơn",
         "#ĐồNgọt",
         "#RunningTea",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "sweet",
         "snack"
       ],
       "openTime": "09:00 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -70674,8 +71115,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Running%20Tea",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Running%20Tea",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -71049,7 +71490,9 @@ const APP_DATA = {
         "budget": 85.0,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 283722,
@@ -71077,14 +71520,15 @@ const APP_DATA = {
         "#ChillThưGiãn",
         "#KhuNgôMây",
         "#MilanoCoffee",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -71098,8 +71542,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Milano%20Coffee",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Milano%20Coffee",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -71474,7 +71918,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 663184,
@@ -71501,14 +71947,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#MộcCafe",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -71522,8 +71969,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=M%E1%BB%99c%20Cafe",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=M%E1%BB%99c%20Cafe",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -71896,7 +72343,9 @@ const APP_DATA = {
         "budget": 77.1,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 628453,
@@ -71923,14 +72372,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#DenCoffee",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -71944,8 +72394,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Den%20Coffee",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Den%20Coffee",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -72320,7 +72770,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 138063,
@@ -72346,14 +72798,15 @@ const APP_DATA = {
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
         "#MộcViênRestaurant",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -72367,8 +72820,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=M%E1%BB%99c%20Vi%C3%AAn%20Restaurant",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=M%E1%BB%99c%20Vi%C3%AAn%20Restaurant",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -72679,7 +73132,9 @@ const APP_DATA = {
         "budget": 72.5,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 209490,
@@ -72705,14 +73160,15 @@ const APP_DATA = {
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
         "#NamSushi",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -72727,8 +73183,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nam%20Sushi",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nam%20Sushi",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -73040,7 +73496,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 75.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 35958,
@@ -73067,7 +73525,8 @@ const APP_DATA = {
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
         "#GàRánKFC",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
@@ -73398,7 +73857,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16892,
@@ -73432,7 +73893,7 @@ const APP_DATA = {
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
       "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "mealTimes": [
         "breakfast",
         "dinner",
@@ -73761,7 +74222,9 @@ const APP_DATA = {
         "budget": 72.5,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 719477,
@@ -73786,14 +74249,15 @@ const APP_DATA = {
       "tags": [
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -73807,8 +74271,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Sisters%20Tavern%20%26%20Pizzeria",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Sisters%20Tavern%20%26%20Pizzeria",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -74119,7 +74583,9 @@ const APP_DATA = {
         "budget": 72.5,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 927728,
@@ -74147,15 +74613,16 @@ const APP_DATA = {
         "#XìXèo",
         "#BòNé",
         "#BòNéPhạmGia",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "hangout",
         "craving"
       ],
       "openTime": "15:30 - 23:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -74168,8 +74635,8 @@ const APP_DATA = {
       "companions": [
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%B2%20N%C3%A9%20Ph%E1%BA%A1m%20Gia",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%B2%20N%C3%A9%20Ph%E1%BA%A1m%20Gia",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -74481,7 +74948,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16889,
@@ -74515,7 +74984,7 @@ const APP_DATA = {
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
       "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -74843,7 +75312,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 44083,
@@ -74870,14 +75341,15 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#ViewBiển",
         "#Cine",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -74892,8 +75364,8 @@ const APP_DATA = {
         "date_couple",
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=C.ine",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=C.ine",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -75205,7 +75677,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 156947,
@@ -75232,7 +75706,8 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#TàuHoaHoa",
         "#HoaHoaSeafood",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "seafood",
@@ -75240,8 +75715,8 @@ const APP_DATA = {
         "comfort"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -75256,8 +75731,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=T%C3%A0u%20Hoa%20Hoa",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=T%C3%A0u%20Hoa%20Hoa",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -75625,7 +76100,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 166551,
@@ -75650,14 +76127,15 @@ const APP_DATA = {
       "tags": [
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -75673,8 +76151,8 @@ const APP_DATA = {
         "date_couple",
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H-P%20Pizza",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H-P%20Pizza",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -75985,7 +76463,9 @@ const APP_DATA = {
         "budget": 72.5,
         "celebrate": 0.0,
         "date": 75.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 672262,
@@ -76020,7 +76500,7 @@ const APP_DATA = {
       ],
       "openTime": "07:30 - 22:00",
       "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "mealTimes": [
         "dinner"
       ],
@@ -76404,7 +76884,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 273444,
@@ -76430,15 +76912,16 @@ const APP_DATA = {
         "#HảiSảnQuyNhơn",
         "#ĐặcSảnBiển",
         "#BìnhHàRestaurant",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "hangout",
         "seafood"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -76453,8 +76936,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%ACnh%20H%C3%A0%20Restaurant",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%ACnh%20H%C3%A0%20Restaurant",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -76822,7 +77305,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 92512,
@@ -76849,7 +77334,8 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#KhuGàChỉ",
         "#Lotteria",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
@@ -77182,7 +77668,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244128,
@@ -77213,11 +77701,12 @@ const APP_DATA = {
         "#HảiSảnQuyNhơn",
         "#ĐặcSảnBiển",
         "#ViewBiển",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -77233,8 +77722,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nh%C3%A0%20H%C3%A0ng%20H%E1%BA%A3i%20S%E1%BA%A3n%20Li%C3%AAn%20Th%C3%A0nh",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nh%C3%A0%20H%C3%A0ng%20H%E1%BA%A3i%20S%E1%BA%A3n%20Li%C3%AAn%20Th%C3%A0nh",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -77602,7 +78091,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44084,
@@ -77636,11 +78127,12 @@ const APP_DATA = {
         "#LẩuQuyNhơn",
         "#ViewBiển",
         "#NhàHàng114",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "openTime": "15:30 - 23:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -77656,8 +78148,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nh%C3%A0%20H%C3%A0ng%20114",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nh%C3%A0%20H%C3%A0ng%20114",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -78032,7 +78524,9 @@ const APP_DATA = {
         "budget": 52.9,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1026522,
@@ -78058,14 +78552,15 @@ const APP_DATA = {
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
         "#GạchRestaurant",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -78079,8 +78574,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=G%E1%BA%A1ch%20Restaurant",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=G%E1%BA%A1ch%20Restaurant",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -78392,7 +78887,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 265967,
@@ -78420,14 +78917,15 @@ const APP_DATA = {
         "#CơmNgon",
         "#CơmNiêu",
         "#LeeNieu",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "09:30 - 14:00, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner",
         "lunch"
@@ -78443,8 +78941,8 @@ const APP_DATA = {
         "group_family",
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Lee%20Nieu",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Lee%20Nieu",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -78693,7 +79191,9 @@ const APP_DATA = {
         "budget": 63.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 632910,
@@ -78720,15 +79220,16 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#ỐcBiển",
         "#QuyNhơnPalace",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort",
         "snack"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner",
         "lunch"
@@ -78746,8 +79247,8 @@ const APP_DATA = {
         "group_family",
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Quy%20Nh%C6%A1n%20Palace",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Quy%20Nh%C6%A1n%20Palace",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -79116,7 +79617,9 @@ const APP_DATA = {
         "budget": 58.6,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17565,
@@ -79143,15 +79646,16 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#NemChảChợHuyện",
         "#NemChảNămThu",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving",
         "snack"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -79164,8 +79668,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nem%20Ch%E1%BA%A3%20N%C4%83m%20Thu",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nem%20Ch%E1%BA%A3%20N%C4%83m%20Thu",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -79543,7 +80047,9 @@ const APP_DATA = {
         "budget": 85.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44970,
@@ -79575,11 +80081,12 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ViewBiển",
         "#HảiNam",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -79595,8 +80102,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%E1%BA%A3i%20Nam",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%E1%BA%A3i%20Nam",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -79965,7 +80472,9 @@ const APP_DATA = {
         "budget": 52.9,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 683993,
@@ -79991,14 +80500,15 @@ const APP_DATA = {
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
         "#LUXBeerGarden",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner",
         "late_night",
@@ -80014,8 +80524,8 @@ const APP_DATA = {
         "group_family",
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=LUX%20Beer%20Garden",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=LUX%20Beer%20Garden",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -80327,7 +80837,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 217974,
@@ -80363,7 +80875,7 @@ const APP_DATA = {
       ],
       "openTime": "07:30 - 22:00",
       "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "mealTimes": [
         "dinner"
       ],
@@ -80748,7 +81260,9 @@ const APP_DATA = {
         "budget": 52.9,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 229815,
@@ -80775,15 +81289,16 @@ const APP_DATA = {
         "#XìXèo",
         "#ViewBiển",
         "#PhốBiểnRestaurant",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "hangout",
         "craving"
       ],
       "openTime": "15:30 - 23:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner",
         "late_night"
@@ -80799,8 +81314,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ph%C3%B4%CC%81%20Bi%C3%AA%CC%89n%20Restaurant",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ph%C3%B4%CC%81%20Bi%C3%AA%CC%89n%20Restaurant",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -81112,7 +81627,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 653664,
@@ -81140,7 +81657,8 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ỐcBiển",
         "#HànQuốcRestaurant",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "hangout",
@@ -81148,8 +81666,8 @@ const APP_DATA = {
         "snack"
       ],
       "openTime": "15:30 - 23:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -81164,8 +81682,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%C3%A0n%20Qu%E1%BB%91c%20Restaurant",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%C3%A0n%20Qu%E1%BB%91c%20Restaurant",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -81534,7 +82052,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 625289,
@@ -81561,14 +82081,15 @@ const APP_DATA = {
         "#CàPhêQuyNhơn",
         "#ChillThưGiãn",
         "#Athena",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving"
       ],
       "openTime": "06:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -81582,8 +82103,8 @@ const APP_DATA = {
       "companions": [
         "date_couple"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Athena",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Athena",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -81958,7 +82479,9 @@ const APP_DATA = {
         "budget": 84.3,
         "celebrate": 0.0,
         "date": 25.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16614,
@@ -81991,7 +82514,7 @@ const APP_DATA = {
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
       "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "mealTimes": [
         "breakfast",
         "dinner",
@@ -82321,7 +82844,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 875236,
@@ -82347,14 +82872,15 @@ const APP_DATA = {
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
         "#SushiHaru",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -82370,8 +82896,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Sushi%20Haru",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Sushi%20Haru",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -82683,7 +83209,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 75.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 767023,
@@ -82709,14 +83237,15 @@ const APP_DATA = {
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
         "#BếpNhà",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -82730,8 +83259,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%E1%BA%BFp%20Nh%C3%A0",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%E1%BA%BFp%20Nh%C3%A0",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -83042,7 +83571,9 @@ const APP_DATA = {
         "budget": 72.5,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 713341,
@@ -83078,7 +83609,7 @@ const APP_DATA = {
       ],
       "openTime": "07:30 - 22:00",
       "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "mealTimes": [
         "dinner"
       ],
@@ -83462,7 +83993,9 @@ const APP_DATA = {
         "budget": 55.0,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 112532,
@@ -83494,11 +84027,12 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ViewBiển",
         "#HảiSảnHươngViệt",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -83513,8 +84047,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%E1%BA%A3i%20S%E1%BA%A3n%20H%C6%B0%C6%A1ng%20Vi%E1%BB%87t",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%E1%BA%A3i%20S%E1%BA%A3n%20H%C6%B0%C6%A1ng%20Vi%E1%BB%87t",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -83882,7 +84416,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 792299,
@@ -83908,14 +84444,15 @@ const APP_DATA = {
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
         "#XìPhốKitchen",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -83929,8 +84466,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=X%C3%AC%20Ph%E1%BB%91%20Kitchen",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=X%C3%AC%20Ph%E1%BB%91%20Kitchen",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -84242,7 +84779,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 685303,
@@ -84270,14 +84809,15 @@ const APP_DATA = {
         "#CơmNgon",
         "#CơmGàQuyNhơn",
         "#CơmGàTuyếtNhung",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "09:30 - 14:00, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner",
         "lunch"
@@ -84291,8 +84831,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=C%C6%A1m%20G%C3%A0%20Tuy%E1%BA%BFt%20Nhung",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=C%C6%A1m%20G%C3%A0%20Tuy%E1%BA%BFt%20Nhung",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -84543,7 +85083,9 @@ const APP_DATA = {
         "budget": 63.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 940951,
@@ -84569,14 +85111,15 @@ const APP_DATA = {
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
         "#MộcViệtRestaurant",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -84590,8 +85133,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=M%E1%BB%99c%20Vi%E1%BB%87t%20Restaurant",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=M%E1%BB%99c%20Vi%E1%BB%87t%20Restaurant",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -84902,7 +85445,9 @@ const APP_DATA = {
         "budget": 72.5,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 879210,
@@ -84928,15 +85473,16 @@ const APP_DATA = {
         "#NướngBBQ",
         "#XìXèo",
         "#VuaNướng",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "hangout",
         "craving"
       ],
       "openTime": "15:30 - 23:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -84949,8 +85495,8 @@ const APP_DATA = {
       "companions": [
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Vua%20N%C6%B0%E1%BB%9Bng",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Vua%20N%C6%B0%E1%BB%9Bng",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -85262,7 +85808,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1048903,
@@ -85288,14 +85836,15 @@ const APP_DATA = {
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
         "#BòTăngGô",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -85309,8 +85858,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%B2%20T%C4%83ng%20G%C3%B4",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%B2%20T%C4%83ng%20G%C3%B4",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -85622,7 +86171,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 647716,
@@ -85657,7 +86208,7 @@ const APP_DATA = {
       ],
       "openTime": "07:30 - 22:00",
       "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "mealTimes": [
         "dinner"
       ],
@@ -86041,7 +86592,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 269516,
@@ -86067,14 +86620,15 @@ const APP_DATA = {
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
         "#NhàHàngNhàSàn",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "dinner",
@@ -86091,8 +86645,8 @@ const APP_DATA = {
         "group_family",
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nh%C3%A0%20H%C3%A0ng%20Nh%C3%A0%20S%C3%A0n",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nh%C3%A0%20H%C3%A0ng%20Nh%C3%A0%20S%C3%A0n",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -86403,7 +86957,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 768648,
@@ -86436,7 +86992,7 @@ const APP_DATA = {
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
       "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -86762,7 +87318,9 @@ const APP_DATA = {
         "budget": 75.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 664900,
@@ -86789,14 +87347,15 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#ViewBiển",
         "#PhụngNga",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -86811,8 +87370,8 @@ const APP_DATA = {
         "date_couple",
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ph%E1%BB%A5ng%20Nga",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ph%E1%BB%A5ng%20Nga",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -87123,7 +87682,9 @@ const APP_DATA = {
         "budget": 72.5,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 272138,
@@ -87157,7 +87718,7 @@ const APP_DATA = {
       ],
       "openTime": "07:30 - 22:00",
       "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "mealTimes": [
         "afternoon"
       ],
@@ -87550,7 +88111,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 229781,
@@ -87576,15 +88139,16 @@ const APP_DATA = {
         "#ĂnVặtQuyNhơn",
         "#ĐặcSảnĐườngPhố",
         "#CháoẾchSingapore",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving",
         "snack"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -87598,8 +88162,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ch%C3%A1o%20%E1%BA%BEch%20Singapore",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ch%C3%A1o%20%E1%BA%BEch%20Singapore",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -87986,7 +88550,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 43996,
@@ -88013,14 +88579,15 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnChảCá",
         "#QuánThuỳ",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -88035,8 +88602,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20Thu%E1%BB%B3",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20Thu%E1%BB%B3",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -88348,7 +88915,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 234315,
@@ -88374,15 +88943,16 @@ const APP_DATA = {
         "#ĂnVặtQuyNhơn",
         "#ĐặcSảnĐườngPhố",
         "#MỹHạnh",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving",
         "snack"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -88395,8 +88965,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=My%CC%83%20Ha%CC%A3nh",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=My%CC%83%20Ha%CC%A3nh",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -88778,7 +89348,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44096,
@@ -88812,7 +89384,7 @@ const APP_DATA = {
       ],
       "openTime": "07:30 - 22:00",
       "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "mealTimes": [
         "dinner"
       ],
@@ -89196,7 +89768,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 310871,
@@ -89222,14 +89796,15 @@ const APP_DATA = {
         "#CơmQuyNhơn",
         "#CơmNgon",
         "#CơmNhà1989",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "09:30 - 14:00, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner",
         "lunch"
@@ -89243,8 +89818,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=C%C6%A1m%20Nh%C3%A0%201989",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=C%C6%A1m%20Nh%C3%A0%201989",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -89495,7 +90070,9 @@ const APP_DATA = {
         "budget": 68.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 253605,
@@ -89523,15 +90100,16 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhXèoTômNhảy",
         "#ÔngHùng",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving",
         "snack"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -89544,8 +90122,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=%C3%94ng%20H%C3%B9ng",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=%C3%94ng%20H%C3%B9ng",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -89927,7 +90505,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 668515,
@@ -89953,14 +90533,15 @@ const APP_DATA = {
         "#CơmQuyNhơn",
         "#CơmNgon",
         "#CơmMậu",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "09:30 - 14:00, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner",
         "lunch"
@@ -89974,8 +90555,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=C%C6%A1m%20M%E1%BA%ADu",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=C%C6%A1m%20M%E1%BA%ADu",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -90224,7 +90805,9 @@ const APP_DATA = {
         "budget": 63.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 253664,
@@ -90252,14 +90835,15 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#MìCay",
         "#MìCayNagaQuyNhơn",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "10:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "late_night",
@@ -90276,8 +90860,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=M%C3%AC%20Cay%20Naga%20Quy%20Nh%C6%A1n",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=M%C3%AC%20Cay%20Naga%20Quy%20Nh%C6%A1n",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -90596,7 +91180,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44504,
@@ -90623,15 +91209,16 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhHỏiCháoLòng",
         "#CôNăm",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving",
         "snack"
       ],
       "openTime": "06:00 - 10:30, 16:00 - 21:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -90645,8 +91232,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=C%C3%B4%20N%C4%83m",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=C%C3%B4%20N%C4%83m",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -91025,7 +91612,9 @@ const APP_DATA = {
         "budget": 92.9,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 663199,
@@ -91052,7 +91641,8 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#ĂnVặtĐêm",
         "#PháLấuÔngHiệu",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving",
@@ -91448,7 +92038,10 @@ const APP_DATA = {
         "budget": 85.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false,
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ph%C3%A1%20L%E1%BA%A5u%20%C3%94ng%20Hi%E1%BB%87u"
     },
     {
       "id": 44497,
@@ -91475,14 +92068,15 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BánhMì",
         "#BánhMìLagu",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -91496,8 +92090,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20M%C3%AC%20Lagu",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20M%C3%AC%20Lagu",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -91876,7 +92470,9 @@ const APP_DATA = {
         "budget": 92.9,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 210507,
@@ -91903,15 +92499,16 @@ const APP_DATA = {
         "#LẩuNóngHổi",
         "#LẩuQuyNhơn",
         "#QuánOshi",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "celebrate",
         "comfort"
       ],
       "openTime": "15:30 - 23:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -91924,8 +92521,8 @@ const APP_DATA = {
       "companions": [
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20Oshi",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20Oshi",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -92243,7 +92840,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 760911,
@@ -92269,14 +92868,15 @@ const APP_DATA = {
         "#BúnPhởQuyNhơn",
         "#MónNướcNóngHổi",
         "#BánhCanh",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -92290,8 +92890,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20Canh%20H%E1%BA%B9%20%26%20B%C3%BAn%20M%E1%BA%AFt%20C%C3%A1",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20Canh%20H%E1%BA%B9%20%26%20B%C3%BAn%20M%E1%BA%AFt%20C%C3%A1",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -92606,7 +93206,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 684623,
@@ -92633,15 +93235,16 @@ const APP_DATA = {
         "#LẩuNóngHổi",
         "#LẩuQuyNhơn",
         "#NynaNyna",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "celebrate",
         "comfort"
       ],
       "openTime": "15:30 - 23:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -92654,8 +93257,8 @@ const APP_DATA = {
       "companions": [
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nyna%20Nyna",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nyna%20Nyna",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -92973,7 +93576,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44112,
@@ -93003,11 +93608,12 @@ const APP_DATA = {
         "#HảiSảnQuyNhơn",
         "#ĐặcSảnBiển",
         "#HảiSảnCâyDừa",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -93022,8 +93628,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%E1%BA%A3i%20S%E1%BA%A3n%20C%C3%A2y%20D%E1%BB%ABa",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%E1%BA%A3i%20S%E1%BA%A3n%20C%C3%A2y%20D%E1%BB%ABa",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -93391,7 +93997,9 @@ const APP_DATA = {
         "budget": 55.0,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 232550,
@@ -93419,14 +94027,15 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnĐậuMắmTôm",
         "#BúnĐậuMắmTômBìnhDân",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "10:00 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -93440,8 +94049,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%BAn%20%C4%90%E1%BA%ADu%20M%E1%BA%AFm%20T%C3%B4m%20B%C3%ACnh%20D%C3%A2n",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%BAn%20%C4%90%E1%BA%ADu%20M%E1%BA%AFm%20T%C3%B4m%20B%C3%ACnh%20D%C3%A2n",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -93759,7 +94368,9 @@ const APP_DATA = {
         "budget": 72.5,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 154287,
@@ -93787,14 +94398,15 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BánhCanh",
         "#BánhCanhCuaOHuệ",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -93808,8 +94420,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20Canh%20Cua%20O%20Hu%E1%BB%87",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20Canh%20Cua%20O%20Hu%E1%BB%87",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -94183,7 +94795,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 236289,
@@ -94213,11 +94827,12 @@ const APP_DATA = {
         "#HảiSảnQuyNhơn",
         "#ĐặcSảnBiển",
         "#HảiSản7Thơm",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -94232,8 +94847,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%E1%BA%A3i%20S%E1%BA%A3n%207%20Th%C6%A1m",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%E1%BA%A3i%20S%E1%BA%A3n%207%20Th%C6%A1m",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -94602,7 +95217,9 @@ const APP_DATA = {
         "budget": 52.9,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 130325,
@@ -94629,15 +95246,16 @@ const APP_DATA = {
         "#XìXèo",
         "#KhuNgôMây",
         "#QuánNướngHappy",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "hangout",
         "craving"
       ],
       "openTime": "15:30 - 23:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -94650,8 +95268,8 @@ const APP_DATA = {
       "companions": [
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20N%C6%B0%E1%BB%9Bng%20Happy",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20N%C6%B0%E1%BB%9Bng%20Happy",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -94963,7 +95581,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257748,
@@ -94989,15 +95609,16 @@ const APP_DATA = {
         "#ĂnVặtQuyNhơn",
         "#ĐặcSảnĐườngPhố",
         "#CháoGỏiBòBàLan",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving",
         "snack"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -95011,8 +95632,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ch%C3%A1o%20%26%20G%E1%BB%8Fi%20B%C3%B2%20B%C3%A0%20Lan",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ch%C3%A1o%20%26%20G%E1%BB%8Fi%20B%C3%B2%20B%C3%A0%20Lan",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -95405,7 +96026,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17528,
@@ -95431,14 +96054,15 @@ const APP_DATA = {
         "#CơmQuyNhơn",
         "#CơmNgon",
         "#XôiThơm",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "09:30 - 14:00, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "dinner",
@@ -95453,8 +96077,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=X%C3%B4i%20Th%C6%A1m",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=X%C3%B4i%20Th%C6%A1m",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -95707,7 +96331,9 @@ const APP_DATA = {
         "budget": 65.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 116093,
@@ -95734,14 +96360,15 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#PhởNgon",
         "#PhởAnhVũ",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -95755,8 +96382,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ph%E1%BB%9F%20Anh%20V%C5%A9",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ph%E1%BB%9F%20Anh%20V%C5%A9",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -96071,7 +96698,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 138068,
@@ -96098,14 +96727,15 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#NemChảChợHuyện",
         "#CôMười",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -96119,8 +96749,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=C%C3%B4%20M%C6%B0%E1%BB%9Di",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=C%C3%B4%20M%C6%B0%E1%BB%9Di",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -96432,7 +97062,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 46540,
@@ -96463,11 +97095,12 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ViewBiển",
         "#HảiSảnChínMẫn",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -96482,8 +97115,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%E1%BA%A3i%20S%E1%BA%A3n%20Ch%C3%ADn%20M%E1%BA%ABn",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%E1%BA%A3i%20S%E1%BA%A3n%20Ch%C3%ADn%20M%E1%BA%ABn",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -96851,7 +97484,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 719336,
@@ -96886,7 +97521,7 @@ const APP_DATA = {
       ],
       "openTime": "15:30 - 23:00",
       "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "mealTimes": [
         "dinner"
       ],
@@ -97219,7 +97854,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 660663,
@@ -97246,14 +97883,15 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BánhCanh",
         "#TưÙ",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -97267,8 +97905,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=T%C6%B0%20%C3%99",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=T%C6%B0%20%C3%99",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -97583,7 +98221,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 885039,
@@ -97611,15 +98251,16 @@ const APP_DATA = {
         "#XìXèo",
         "#HàuNướng",
         "#BếpHana",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "hangout",
         "craving"
       ],
       "openTime": "15:30 - 23:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -97632,8 +98273,8 @@ const APP_DATA = {
       "companions": [
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%E1%BA%BFp%20Hana",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%E1%BA%BFp%20Hana",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -98007,7 +98648,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 77392,
@@ -98033,15 +98676,16 @@ const APP_DATA = {
         "#ĂnVặtQuyNhơn",
         "#ĐặcSảnĐườngPhố",
         "#BánhHỏiCháoLòng",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving",
         "snack"
       ],
       "openTime": "06:00 - 10:30, 16:00 - 21:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -98055,8 +98699,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20H%E1%BB%8Fi%20L%C3%B2ng%20Heo%20H%E1%BB%93ng%20Linh",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20H%E1%BB%8Fi%20L%C3%B2ng%20Heo%20H%E1%BB%93ng%20Linh",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -98435,7 +99079,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44500,
@@ -98462,15 +99108,16 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhHỏiCháoLòng",
         "#QuánMẫn",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving",
         "snack"
       ],
       "openTime": "06:00 - 10:30, 16:00 - 21:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -98484,8 +99131,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20M%E1%BA%ABn",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20M%E1%BA%ABn",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -98864,7 +99511,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 133004,
@@ -98891,14 +99540,15 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BúnChảCá",
         "#BúnCáThuậnHồng",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -98912,8 +99562,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%BAn%20C%C3%A1%20Thu%E1%BA%ADn%20H%E1%BB%93ng",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%BAn%20C%C3%A1%20Thu%E1%BA%ADn%20H%E1%BB%93ng",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -99225,7 +99875,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 45280,
@@ -99260,13 +99912,14 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#GhẹQuyNhơn",
         "#NghĩaGhẹ",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "description": "Quán Nghĩa Ghẹ tọa lạc tại 19 Võ Đình Tú, P. Thị Nại, là địa chỉ hải sản nổi tiếng Quy Nhơn chuyên các món ghẹ tươi sống luộc, hấp, sốt me và các loại ốc biển tươi ngon.",
       "recommendReason": "Quán ghẹ tươi sống trứ danh Quy Nhơn, ghẹ chắc thịt thơm ngọt và giá cả hợp lý được dân địa phương khuyên ghé!",
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -99281,8 +99934,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ngh%C4%A9a%20Gh%E1%BA%B9",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ngh%C4%A9a%20Gh%E1%BA%B9",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -99651,7 +100304,9 @@ const APP_DATA = {
         "budget": 52.9,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 227595,
@@ -99686,7 +100341,7 @@ const APP_DATA = {
       ],
       "openTime": "15:30 - 23:00",
       "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "deliveryPlatform": "",
       "mealTimes": [
         "dinner"
       ],
@@ -100018,7 +100673,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 231340,
@@ -100046,14 +100703,15 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#MìCay",
         "#MìCayKorea",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "10:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "late_night",
@@ -100069,8 +100727,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=M%C3%AC%20Cay%20Korea",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=M%C3%AC%20Cay%20Korea",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -100389,7 +101047,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 682940,
@@ -100416,15 +101076,16 @@ const APP_DATA = {
         "#ĐặcSảnĐườngPhố",
         "#BánhHỏiCháoLòng",
         "#BánhHỏiLòngHeo",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving",
         "snack"
       ],
       "openTime": "06:00 - 10:30, 16:00 - 21:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon",
         "breakfast"
@@ -100438,8 +101099,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20H%E1%BB%8Fi%20L%C3%B2ng%20Heo",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20H%E1%BB%8Fi%20L%C3%B2ng%20Heo",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -100818,7 +101479,9 @@ const APP_DATA = {
         "budget": 88.6,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 978649,
@@ -100844,14 +101507,15 @@ const APP_DATA = {
         "#CơmQuyNhơn",
         "#CơmNgon",
         "#Natafood",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "09:30 - 14:00, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner",
         "lunch"
@@ -100865,8 +101529,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Natafood",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Natafood",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -101115,7 +101779,9 @@ const APP_DATA = {
         "budget": 63.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 239041,
@@ -101146,11 +101812,12 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ViewBiển",
         "#TuấnTú",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -101166,8 +101833,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Tu%E1%BA%A5n%20T%C3%BA",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Tu%E1%BA%A5n%20T%C3%BA",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -101535,7 +102202,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 931484,
@@ -101564,14 +102233,15 @@ const APP_DATA = {
         "#BúnĐậuMắmTôm",
         "#KhuNgôMây",
         "#ẨmThựcĐậu",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "10:00 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -101585,8 +102255,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=%E1%BA%A8m%20Th%E1%BB%B1c%20%C4%90%E1%BA%ADu",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=%E1%BA%A8m%20Th%E1%BB%B1c%20%C4%90%E1%BA%ADu",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -101904,7 +102574,9 @@ const APP_DATA = {
         "budget": 79.2,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 189131,
@@ -101930,15 +102602,16 @@ const APP_DATA = {
         "#ĂnVặtQuyNhơn",
         "#ĐặcSảnĐườngPhố",
         "#QuánNướng35K",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving",
         "snack"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -101951,8 +102624,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qua%CC%81n%20N%C6%B0%C6%A1%CC%81ng%2035K",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qua%CC%81n%20N%C6%B0%C6%A1%CC%81ng%2035K",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -102330,7 +103003,9 @@ const APP_DATA = {
         "budget": 85.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 707969,
@@ -102356,15 +103031,16 @@ const APP_DATA = {
         "#NướngBBQ",
         "#XìXèo",
         "#ĐặcSảnVịt",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "hangout",
         "craving"
       ],
       "openTime": "15:30 - 23:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -102377,8 +103053,8 @@ const APP_DATA = {
       "companions": [
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=%C4%90%E1%BA%B7c%20S%E1%BA%A3n%20V%E1%BB%8Bt",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=%C4%90%E1%BA%B7c%20S%E1%BA%A3n%20V%E1%BB%8Bt",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -102692,7 +103368,9 @@ const APP_DATA = {
         "budget": 75.0,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 685556,
@@ -102718,15 +103396,16 @@ const APP_DATA = {
         "#ĂnVặtQuyNhơn",
         "#ĐặcSảnĐườngPhố",
         "#QuánGàÒÓO",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "craving",
         "snack"
       ],
       "openTime": "07:30 - 22:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "afternoon"
       ],
@@ -102739,8 +103418,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20G%C3%A0%20%C3%92%20%C3%93%20O",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20G%C3%A0%20%C3%92%20%C3%93%20O",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -103119,7 +103798,9 @@ const APP_DATA = {
         "budget": 90.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17564,
@@ -103146,14 +103827,15 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#PhởNgon",
         "#PhởHảiPhòng",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -103167,8 +103849,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ph%E1%BB%9F%20H%E1%BA%A3i%20Ph%C3%B2ng",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ph%E1%BB%9F%20H%E1%BA%A3i%20Ph%C3%B2ng",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -103482,7 +104164,9 @@ const APP_DATA = {
         "budget": 72.5,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 241143,
@@ -103509,14 +104193,15 @@ const APP_DATA = {
         "#MónNướcNóngHổi",
         "#BánhCanh",
         "#BánhCanhBộtLọc",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "comfort"
       ],
       "openTime": "06:00 - 13:30, 16:30 - 21:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "breakfast",
         "lunch"
@@ -103530,8 +104215,8 @@ const APP_DATA = {
       "companions": [
         "solo"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20Canh%20B%E1%BB%99t%20L%E1%BB%8Dc",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20Canh%20B%E1%BB%99t%20L%E1%BB%8Dc",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -103845,7 +104530,9 @@ const APP_DATA = {
         "budget": 72.5,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 92845,
@@ -103871,15 +104558,16 @@ const APP_DATA = {
         "#NướngBBQ",
         "#XìXèo",
         "#LàngNướngPhươngNghi",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "hangout",
         "craving"
       ],
       "openTime": "15:30 - 23:00",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -103892,8 +104580,8 @@ const APP_DATA = {
       "companions": [
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=L%C3%A0ng%20N%C6%B0%E1%BB%9Bng%20Ph%C6%B0%C6%A1ng%20Nghi",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=L%C3%A0ng%20N%C6%B0%E1%BB%9Bng%20Ph%C6%B0%C6%A1ng%20Nghi",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -104205,7 +104893,9 @@ const APP_DATA = {
         "budget": 76.7,
         "celebrate": 0.0,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 212038,
@@ -104232,7 +104922,8 @@ const APP_DATA = {
         "#ĐặcSảnBiển",
         "#ỐcBiển",
         "#ỐcCôXí",
-        "#ĐặcSảnQuyNhơn"
+        "#ĐặcSảnQuyNhơn",
+        "#ShopeeFood"
       ],
       "moodIds": [
         "hangout",
@@ -104240,8 +104931,8 @@ const APP_DATA = {
         "snack"
       ],
       "openTime": "14:30 - 22:30",
-      "hasShopeeDelivery": false,
-      "deliveryPlatform": "Tại chỗ & Mang về",
+      "hasShopeeDelivery": true,
+      "deliveryPlatform": "ShopeeFood",
       "mealTimes": [
         "dinner"
       ],
@@ -104256,8 +104947,8 @@ const APP_DATA = {
         "date_couple",
         "group_family"
       ],
-      "deliveryUrl": "",
-      "deliverySearchUrl": "",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=%E1%BB%90c%20C%C3%B4%20X%C3%AD",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=%E1%BB%90c%20C%C3%B4%20X%C3%AD",
       "deliveryTime": "",
       "deliveryFee": "",
       "deliveryFeeVal": 0,
@@ -104626,7 +105317,9 @@ const APP_DATA = {
         "budget": 49.3,
         "celebrate": 7.1,
         "date": 0.0
-      }
+      },
+      "isShopeeFood": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181062,
@@ -104825,7 +105518,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179096,
@@ -105022,7 +105718,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1285002,
@@ -105219,7 +105918,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179314,
@@ -105416,7 +106118,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1239632,
@@ -105613,7 +106318,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1304754,
@@ -105810,7 +106518,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180537,
@@ -106007,7 +106718,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000070616,
@@ -106204,7 +106918,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179856,
@@ -106401,7 +107118,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1266028,
@@ -106598,7 +107318,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1183975,
@@ -106797,7 +107520,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1269047,
@@ -106996,7 +107722,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1244531,
@@ -107193,7 +107922,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1185227,
@@ -107390,7 +108122,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1273543,
@@ -107587,7 +108322,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180544,
@@ -107784,7 +108522,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1304575,
@@ -107981,7 +108722,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1305143,
@@ -108178,7 +108922,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1190639,
@@ -108375,7 +109122,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1260864,
@@ -108572,7 +109322,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1234544,
@@ -108769,7 +109522,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1227251,
@@ -108966,7 +109722,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1217508,
@@ -109163,7 +109922,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1223340,
@@ -109360,7 +110122,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177703,
@@ -109557,7 +110322,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1262359,
@@ -109754,7 +110522,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000071071,
@@ -109951,7 +110722,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1255476,
@@ -110148,7 +110922,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1276988,
@@ -110345,7 +111122,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000088090,
@@ -110542,7 +111322,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1316081,
@@ -110739,7 +111522,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181446,
@@ -110936,7 +111722,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1314988,
@@ -111137,7 +111926,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180515,
@@ -111334,7 +112126,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1222707,
@@ -111531,7 +112326,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1239896,
@@ -111728,7 +112526,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1222532,
@@ -111925,7 +112726,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1217352,
@@ -112122,7 +112926,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1238691,
@@ -112323,7 +113130,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1191858,
@@ -112520,7 +113330,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179273,
@@ -112717,7 +113530,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1273377,
@@ -112914,7 +113730,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1178037,
@@ -113111,7 +113930,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1240760,
@@ -113303,7 +114125,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1248656,
@@ -113495,7 +114320,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000094037,
@@ -113687,7 +114515,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1184853,
@@ -113879,7 +114710,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182791,
@@ -114078,7 +114912,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1285972,
@@ -114275,7 +115112,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180556,
@@ -114467,7 +115307,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1184224,
@@ -114659,7 +115502,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179419,
@@ -114851,7 +115697,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180516,
@@ -115043,7 +115892,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1190312,
@@ -115235,7 +116087,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1191132,
@@ -115427,7 +116282,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1274832,
@@ -115619,7 +116477,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1190309,
@@ -115811,7 +116672,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1233462,
@@ -116003,7 +116867,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1319661,
@@ -116195,7 +117062,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1178641,
@@ -116387,7 +117257,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1237491,
@@ -116579,7 +117452,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1233018,
@@ -116771,7 +117647,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180843,
@@ -116963,7 +117842,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1276707,
@@ -117155,7 +118037,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1187601,
@@ -117347,7 +118232,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1195445,
@@ -117539,7 +118427,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1292114,
@@ -117740,7 +118631,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1178098,
@@ -117941,7 +118835,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000093025,
@@ -118138,7 +119035,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1218574,
@@ -118337,7 +119237,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179849,
@@ -118538,7 +119441,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1195945,
@@ -118739,7 +119645,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1307679,
@@ -118940,7 +119849,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1318017,
@@ -119141,7 +120053,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1185983,
@@ -119342,7 +120257,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000104517,
@@ -119543,7 +120461,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1313320,
@@ -119744,7 +120665,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000100093,
@@ -119945,7 +120869,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1306604,
@@ -120146,7 +121073,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1275920,
@@ -120343,7 +121273,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257738,
@@ -120544,7 +121477,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16832,
@@ -120745,7 +121681,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 294427,
@@ -120946,7 +121885,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 682795,
@@ -121147,7 +122089,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 701943,
@@ -121348,7 +122293,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17557,
@@ -121549,7 +122497,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17546,
@@ -121750,7 +122701,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181042,
@@ -121947,7 +122901,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180246,
@@ -122146,7 +123103,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180636,
@@ -122345,7 +123305,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179860,
@@ -122544,7 +123507,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1188845,
@@ -122741,7 +123707,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1237971,
@@ -122938,7 +123907,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1266047,
@@ -123135,7 +124107,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1240943,
@@ -123332,7 +124307,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1190155,
@@ -123529,7 +124507,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1286927,
@@ -123726,7 +124707,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1237379,
@@ -123923,7 +124907,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000070564,
@@ -124122,7 +125109,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179262,
@@ -124321,7 +125311,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1220781,
@@ -124520,7 +125513,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1262134,
@@ -124719,7 +125715,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1226375,
@@ -124918,7 +125917,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1183189,
@@ -124957,9 +125959,9 @@ const APP_DATA = {
       "image": "https://images.unsplash.com/photo-1534422298391-e4f8c172dddb?auto=format&fit=crop&w=800&q=80",
       "description": "Quán Quán Nào - Hải Sản Tươi Sống - 28 Trần Văn Ơn tại 28 Trần Văn Ơn, P. Nguyễn Văn Cừ, phục vụ giao hàng nhanh ShopeeFood Quy Nhơn.",
       "recommendReason": "Quán được cộng đồng ẩm thực Quy Nhơn yêu thích trên ShopeeFood.",
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/quan-nao-hai-san-tuoi-song-28-tran-van-on",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=Qu%C3%A1n%20N%C3%A0o%20-%20H%E1%BA%A3i%20S%E1%BA%A3n%20T%C6%B0%C6%A1i%20S%E1%BB%91ng%20-%2028%20Tr%E1%BA%A7n%20V%C4%83n%20%C6%A0n",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "15-25 phút",
       "deliveryFee": "15.000đ",
       "deliveryFeeVal": 15000,
@@ -125117,7 +126119,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 1262972,
@@ -125316,7 +126321,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000075532,
@@ -125515,7 +126523,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1266622,
@@ -125714,7 +126725,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1227425,
@@ -125915,7 +126929,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1185902,
@@ -126116,7 +127133,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1279605,
@@ -126315,7 +127335,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000098191,
@@ -126516,7 +127539,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1263673,
@@ -126717,7 +127743,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1266895,
@@ -126918,7 +127947,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1194770,
@@ -127119,7 +128151,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1261554,
@@ -127311,7 +128346,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1267904,
@@ -127512,7 +128550,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1288465,
@@ -127709,7 +128750,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1197573,
@@ -127910,7 +128954,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1178339,
@@ -128111,7 +129158,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 972814,
@@ -128150,9 +129200,9 @@ const APP_DATA = {
       "image": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lw9hmfityuah01@resize_ss640x400",
       "description": "Quán Kichi Kichi Lẩu Băng Chuyền - Nguyễn Thị Định tại Lô 27 Nguyễn Thị Định , P. Nguyễn Văn Cừ, phục vụ giao hàng nhanh ShopeeFood Quy Nhơn.",
       "recommendReason": "Quán được cộng đồng ẩm thực Quy Nhơn yêu thích trên ShopeeFood.",
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/972814",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=Kichi%20Kichi%20L%E1%BA%A9u%20B%C4%83ng%20Chuy%E1%BB%81n%20-%20Nguy%E1%BB%85n%20Th%E1%BB%8B%20%C4%90%E1%BB%8Bnh",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "15-25 phút",
       "deliveryFee": "15.000đ",
       "deliveryFeeVal": 15000,
@@ -128312,7 +129362,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 1271853,
@@ -128513,7 +129566,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1268763,
@@ -128714,7 +129770,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181461,
@@ -128911,7 +129970,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1219101,
@@ -129111,7 +130173,10 @@ const APP_DATA = {
           "best_mood": "zen",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1250607,
@@ -129312,7 +130377,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000069635,
@@ -129509,7 +130577,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1244342,
@@ -129710,7 +130781,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000081370,
@@ -129911,7 +130985,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179840,
@@ -130112,7 +131189,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1239851,
@@ -130313,7 +131393,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1221045,
@@ -130510,7 +131593,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1224992,
@@ -130711,7 +131797,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1269438,
@@ -130912,7 +132001,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180527,
@@ -131113,7 +132205,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1183091,
@@ -131314,7 +132409,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182655,
@@ -131515,7 +132613,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1303105,
@@ -131716,7 +132817,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177722,
@@ -131913,7 +133017,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000069810,
@@ -132110,7 +133217,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1260581,
@@ -132311,7 +133421,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1253181,
@@ -132508,7 +133621,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1215489,
@@ -132709,7 +133825,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1319147,
@@ -132906,7 +134025,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 258188,
@@ -133107,7 +134229,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 249705,
@@ -133308,7 +134433,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 231211,
@@ -133509,7 +134637,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 298287,
@@ -133710,7 +134841,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 651382,
@@ -133911,7 +135045,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 684245,
@@ -134112,7 +135249,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 687243,
@@ -134309,7 +135449,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 297987,
@@ -134510,7 +135653,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 751845,
@@ -134711,7 +135857,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 741135,
@@ -134912,7 +136061,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 697266,
@@ -135113,7 +136265,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 229869,
@@ -135314,7 +136469,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 233841,
@@ -135515,7 +136673,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244322,
@@ -135716,7 +136877,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 295424,
@@ -135917,7 +137081,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177887,
@@ -136118,7 +137285,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1240419,
@@ -136319,7 +137489,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1249320,
@@ -136520,7 +137693,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1184860,
@@ -136721,7 +137897,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1218354,
@@ -136918,7 +138097,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1254495,
@@ -137119,7 +138301,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182369,
@@ -137316,7 +138501,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1236583,
@@ -137517,7 +138705,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000070470,
@@ -137718,7 +138909,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182627,
@@ -137919,7 +139113,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1259503,
@@ -138120,7 +139317,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180262,
@@ -138321,7 +139521,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1243269,
@@ -138522,7 +139725,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000089717,
@@ -138723,7 +139929,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1263762,
@@ -138920,7 +140129,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1242116,
@@ -139121,7 +140333,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182508,
@@ -139313,7 +140528,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1262750,
@@ -139514,7 +140732,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182657,
@@ -139711,7 +140932,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180084,
@@ -139912,7 +141136,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1253537,
@@ -140113,7 +141340,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1178828,
@@ -140314,7 +141544,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 772245,
@@ -140515,7 +141748,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1303100,
@@ -140716,7 +141952,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1228778,
@@ -140917,7 +142156,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1233983,
@@ -141118,7 +142360,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 654557,
@@ -141319,7 +142564,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1285200,
@@ -141520,7 +142768,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180450,
@@ -141721,7 +142972,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181640,
@@ -141922,7 +143176,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182011,
@@ -142123,7 +143380,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000102382,
@@ -142324,7 +143584,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1311205,
@@ -142525,7 +143788,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179554,
@@ -142726,7 +143992,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1292546,
@@ -142923,7 +144192,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1200667,
@@ -143124,7 +144396,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1257451,
@@ -143325,7 +144600,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1263847,
@@ -143526,7 +144804,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1244556,
@@ -143723,7 +145004,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180407,
@@ -143924,7 +145208,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1305849,
@@ -144125,7 +145412,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000091539,
@@ -144326,7 +145616,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000096876,
@@ -144522,7 +145815,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000080812,
@@ -144723,7 +146019,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000084686,
@@ -144924,7 +146223,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177288,
@@ -145125,7 +146427,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1192647,
@@ -145321,7 +146626,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 713260,
@@ -145522,7 +146830,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 225911,
@@ -145723,7 +147034,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179432,
@@ -145924,7 +147238,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1239167,
@@ -146121,7 +147438,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1222026,
@@ -146322,7 +147642,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1285683,
@@ -146519,7 +147842,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1293525,
@@ -146715,7 +148041,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1304992,
@@ -146916,7 +148245,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1307664,
@@ -147112,7 +148444,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 239105,
@@ -147313,7 +148648,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 675285,
@@ -147514,7 +148852,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000072325,
@@ -147715,7 +149056,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 689996,
@@ -147916,7 +149260,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180121,
@@ -148117,7 +149464,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000092604,
@@ -148318,7 +149668,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000108399,
@@ -148515,7 +149868,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1244805,
@@ -148712,7 +150068,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1188699,
@@ -148909,7 +150268,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17457,
@@ -149110,7 +150472,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 47308,
@@ -149311,7 +150676,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182249,
@@ -149512,7 +150880,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177314,
@@ -149709,7 +151080,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1178525,
@@ -149906,7 +151280,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1241248,
@@ -150103,7 +151480,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1243156,
@@ -150300,7 +151680,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1262133,
@@ -150497,7 +151880,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177027,
@@ -150694,7 +152080,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1292388,
@@ -150891,7 +152280,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179998,
@@ -151088,7 +152480,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1268738,
@@ -151285,7 +152680,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1236154,
@@ -151482,7 +152880,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1270292,
@@ -151679,7 +153080,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180480,
@@ -151876,7 +153280,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000070850,
@@ -152073,7 +153480,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182179,
@@ -152270,7 +153680,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1291540,
@@ -152467,7 +153880,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1242175,
@@ -152668,7 +154084,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182965,
@@ -152869,7 +154288,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1227574,
@@ -153066,7 +154488,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1185431,
@@ -153263,7 +154688,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1240781,
@@ -153460,7 +154888,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1295812,
@@ -153657,7 +155088,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1240326,
@@ -153853,7 +155287,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1241981,
@@ -154050,7 +155487,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1288555,
@@ -154251,7 +155691,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1266136,
@@ -154447,7 +155890,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1234230,
@@ -154643,7 +156089,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1302367,
@@ -154839,7 +156288,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1283382,
@@ -155035,7 +156487,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181123,
@@ -155231,7 +156686,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1233668,
@@ -155427,7 +156885,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182454,
@@ -155623,7 +157084,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000072139,
@@ -155819,7 +157283,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1270692,
@@ -156015,7 +157482,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1244332,
@@ -156211,7 +157681,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1231907,
@@ -156407,7 +157880,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1275661,
@@ -156603,7 +158079,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1261122,
@@ -156799,7 +158278,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1196469,
@@ -156995,7 +158477,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179092,
@@ -157191,7 +158676,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1232124,
@@ -157387,7 +158875,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 715401,
@@ -157584,7 +159075,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1183210,
@@ -157780,7 +159274,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 225685,
@@ -157976,7 +159473,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1251933,
@@ -158172,7 +159672,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1297413,
@@ -158368,7 +159871,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1188888,
@@ -158564,7 +160070,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000073170,
@@ -158760,7 +160269,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1251928,
@@ -158960,7 +160472,10 @@ const APP_DATA = {
           "best_mood": "zen",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1244516,
@@ -159160,7 +160675,10 @@ const APP_DATA = {
           "best_mood": "zen",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1228179,
@@ -159360,7 +160878,10 @@ const APP_DATA = {
           "best_mood": "zen",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182267,
@@ -159560,7 +161081,10 @@ const APP_DATA = {
           "best_mood": "zen",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000100830,
@@ -159760,7 +161284,10 @@ const APP_DATA = {
           "best_mood": "zen",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1234293,
@@ -159960,7 +161487,10 @@ const APP_DATA = {
           "best_mood": "zen",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1277695,
@@ -160160,7 +161690,10 @@ const APP_DATA = {
           "best_mood": "zen",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1297351,
@@ -160360,7 +161893,10 @@ const APP_DATA = {
           "best_mood": "zen",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1277251,
@@ -160561,7 +162097,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1243788,
@@ -160761,7 +162300,10 @@ const APP_DATA = {
           "best_mood": "zen",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1236256,
@@ -160961,7 +162503,10 @@ const APP_DATA = {
           "best_mood": "zen",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177127,
@@ -161162,7 +162707,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180590,
@@ -161363,7 +162911,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1262412,
@@ -161560,7 +163111,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179561,
@@ -161759,7 +163313,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1271813,
@@ -161960,7 +163517,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177267,
@@ -162161,7 +163721,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1242077,
@@ -162362,7 +163925,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1230030,
@@ -162563,7 +164129,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1283762,
@@ -162762,7 +164331,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180382,
@@ -162963,7 +164535,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1197055,
@@ -163164,7 +164739,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267275,
@@ -163365,7 +164943,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177355,
@@ -163566,7 +165147,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177716,
@@ -163767,7 +165351,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180564,
@@ -163968,7 +165555,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1184093,
@@ -164169,7 +165759,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1225605,
@@ -164370,7 +165963,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1178578,
@@ -164571,7 +166167,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1231157,
@@ -164610,9 +166209,9 @@ const APP_DATA = {
       "image": "https://down-vn.img.susercontent.com/vn-11134259-7ras8-m26a5cw3nc8i31@resize_ss640x400",
       "description": "Quán Quy Nhơn Sports Bar - Pizza, Burger & Mì Ý tại 92 An Dương Vương, P. Nguyễn Văn Cừ, phục vụ giao hàng nhanh ShopeeFood Quy Nhơn.",
       "recommendReason": "Quán được cộng đồng ẩm thực Quy Nhơn yêu thích trên ShopeeFood.",
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/quy-nhon-sports-bar-pizza-burger-mi-y",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=Quy%20Nh%C6%A1n%20Sports%20Bar%20-%20Pizza%2C%20Burger%20%26%20M%C3%AC%20%C3%9D",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "15-25 phút",
       "deliveryFee": "15.000đ",
       "deliveryFeeVal": 15000,
@@ -164768,7 +166367,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 1241847,
@@ -164969,7 +166571,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1240142,
@@ -165170,7 +166775,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000093293,
@@ -165371,7 +166979,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1230381,
@@ -165572,7 +167183,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1287864,
@@ -165769,7 +167383,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1184227,
@@ -165966,7 +167583,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1263919,
@@ -166163,7 +167783,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1213714,
@@ -166360,7 +167983,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182812,
@@ -166557,7 +168183,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1311254,
@@ -166754,7 +168383,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1300065,
@@ -166951,7 +168583,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1206274,
@@ -167148,7 +168783,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1301755,
@@ -167345,7 +168983,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1248662,
@@ -167542,7 +169183,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179875,
@@ -167739,7 +169383,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 988138,
@@ -167938,7 +169585,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1319056,
@@ -168135,7 +169785,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1217414,
@@ -168334,7 +169987,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182544,
@@ -168531,7 +170187,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1265826,
@@ -168730,7 +170389,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1241009,
@@ -168927,7 +170589,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1189704,
@@ -169126,7 +170791,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1235532,
@@ -169325,7 +170993,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1184431,
@@ -169524,7 +171195,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1318197,
@@ -169723,7 +171397,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1184945,
@@ -169922,7 +171599,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1253004,
@@ -170121,7 +171801,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1297876,
@@ -170320,7 +172003,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1233795,
@@ -170519,7 +172205,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179891,
@@ -170718,7 +172407,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1269188,
@@ -170917,7 +172609,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182592,
@@ -171116,7 +172811,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1186722,
@@ -171315,7 +173013,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1248497,
@@ -171514,7 +173215,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1278259,
@@ -171713,7 +173417,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1276452,
@@ -171912,7 +173619,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1236623,
@@ -172108,7 +173818,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 766171,
@@ -172307,7 +174020,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 292529,
@@ -172508,7 +174224,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1250255,
@@ -172709,7 +174428,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1230042,
@@ -172910,7 +174632,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1245682,
@@ -173111,7 +174836,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1201744,
@@ -173312,7 +175040,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182835,
@@ -173508,7 +175239,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000074084,
@@ -173709,7 +175443,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1192579,
@@ -173910,7 +175647,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000084016,
@@ -174111,7 +175851,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1301027,
@@ -174312,7 +176055,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1292354,
@@ -174508,7 +176254,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1195664,
@@ -174707,7 +176456,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1283086,
@@ -174908,7 +176660,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000069812,
@@ -175105,7 +176860,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1183160,
@@ -175306,7 +177064,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182621,
@@ -175507,7 +177268,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1237508,
@@ -175704,7 +177468,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1239240,
@@ -175905,7 +177672,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1188289,
@@ -176106,7 +177876,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000092120,
@@ -176307,7 +178080,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182716,
@@ -176508,7 +178284,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181893,
@@ -176709,7 +178488,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267857,
@@ -176910,7 +178692,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 689104,
@@ -177111,7 +178896,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 697390,
@@ -177312,7 +179100,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257378,
@@ -177513,7 +179304,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1301795,
@@ -177714,7 +179508,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 685504,
@@ -177753,9 +179550,9 @@ const APP_DATA = {
       "image": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lw8tbr5pdjvd32@resize_ss640x400",
       "description": "Quán Nem Nướng - Thịt Xiên & Ram Tôm Đất tại Hàn Mặc Tử (Đối Diện Royal Resort), phục vụ giao hàng nhanh ShopeeFood Quy Nhơn.",
       "recommendReason": "Quán được cộng đồng ẩm thực Quy Nhơn yêu thích trên ShopeeFood.",
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/685504",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=Nem%20N%C6%B0%E1%BB%9Bng%20-%20Th%E1%BB%8Bt%20Xi%C3%AAn%20%26%20Ram%20T%C3%B4m%20%C4%90%E1%BA%A5t",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "15-25 phút",
       "deliveryFee": "15.000đ",
       "deliveryFeeVal": 15000,
@@ -177913,7 +179710,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 187321,
@@ -178112,7 +179912,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 632688,
@@ -178313,7 +180116,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1184859,
@@ -178510,7 +180316,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1248096,
@@ -178711,7 +180520,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180485,
@@ -178910,7 +180722,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1234606,
@@ -179109,7 +180924,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1285129,
@@ -179310,7 +181128,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1242429,
@@ -179509,7 +181330,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267263,
@@ -179710,7 +181534,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267270,
@@ -179909,7 +181736,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1302434,
@@ -180106,7 +181936,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 698258,
@@ -180307,7 +182140,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1252501,
@@ -180504,7 +182340,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 694215,
@@ -180703,7 +182542,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267795,
@@ -180902,7 +182744,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1239491,
@@ -181103,7 +182948,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1251967,
@@ -181304,7 +183152,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267998,
@@ -181501,7 +183352,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1221654,
@@ -181702,7 +183556,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1187452,
@@ -181903,7 +183760,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1275015,
@@ -182104,7 +183964,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1254205,
@@ -182305,7 +184168,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1267741,
@@ -182506,7 +184372,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1265325,
@@ -182703,7 +184572,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 249593,
@@ -182904,7 +184776,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1259024,
@@ -183101,7 +184976,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1244477,
@@ -183298,7 +185176,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1230776,
@@ -183499,7 +185380,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1244060,
@@ -183696,7 +185580,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179890,
@@ -183892,7 +185779,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1228606,
@@ -184089,7 +185979,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1234923,
@@ -184286,7 +186179,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180258,
@@ -184487,7 +186383,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1190146,
@@ -184688,7 +186587,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1191758,
@@ -184889,7 +186791,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1187462,
@@ -185090,7 +186995,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1247715,
@@ -185286,7 +187194,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1306816,
@@ -185487,7 +187398,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1288461,
@@ -185688,7 +187602,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1178540,
@@ -185889,7 +187806,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1289952,
@@ -186090,7 +188010,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1299808,
@@ -186291,7 +188214,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179590,
@@ -186492,7 +188418,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1176712,
@@ -186693,7 +188622,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1218481,
@@ -186894,7 +188826,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1185977,
@@ -187095,7 +189030,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180573,
@@ -187292,7 +189230,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1299647,
@@ -187493,7 +189434,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177873,
@@ -187694,7 +189638,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1060458,
@@ -187895,7 +189842,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1264843,
@@ -188091,7 +190041,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179435,
@@ -188292,7 +190245,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1291910,
@@ -188493,7 +190449,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1220402,
@@ -188694,7 +190653,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1244519,
@@ -188895,7 +190857,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 682797,
@@ -189096,7 +191061,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 667220,
@@ -189297,7 +191265,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1301954,
@@ -189493,7 +191464,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1282936,
@@ -189689,7 +191663,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 46534,
@@ -189886,7 +191863,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 181543,
@@ -190087,7 +192067,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 229821,
@@ -190279,7 +192262,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244057,
@@ -190475,7 +192461,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 233416,
@@ -190667,7 +192656,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 259454,
@@ -190863,7 +192855,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 266231,
@@ -191060,7 +193055,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 238776,
@@ -191257,7 +193255,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 661643,
@@ -191458,7 +193459,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 694186,
@@ -191655,7 +193659,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1248646,
@@ -191856,7 +193863,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181671,
@@ -192053,7 +194063,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181505,
@@ -192250,7 +194263,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180829,
@@ -192447,7 +194463,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180746,
@@ -192648,7 +194667,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1221407,
@@ -192845,7 +194867,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1220540,
@@ -193044,7 +195069,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1219762,
@@ -193245,7 +195273,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1218325,
@@ -193446,7 +195477,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1183054,
@@ -193643,7 +195677,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1186890,
@@ -193844,7 +195881,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182259,
@@ -194045,7 +196085,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17571,
@@ -194246,7 +196289,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 46538,
@@ -194443,7 +196489,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 49960,
@@ -194482,9 +196531,9 @@ const APP_DATA = {
       "image": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwe70llgiifv99@resize_ss640x400",
       "description": "Quán Nice's Cafe & Karaoke - Nguyễn Huệ tại 423-425 Nguyễn Huệ, phục vụ giao hàng nhanh ShopeeFood Quy Nhơn.",
       "recommendReason": "Quán được cộng đồng ẩm thực Quy Nhơn yêu thích trên ShopeeFood.",
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/49960",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=Nice%27s%20Cafe%20%26%20Karaoke%20-%20Nguy%E1%BB%85n%20Hu%E1%BB%87",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "15-25 phút",
       "deliveryFee": "15.000đ",
       "deliveryFeeVal": 15000,
@@ -194639,7 +196688,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 91420,
@@ -194835,7 +196887,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 133680,
@@ -195031,7 +197086,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 138069,
@@ -195228,7 +197286,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 996485,
@@ -195429,7 +197490,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1028426,
@@ -195630,7 +197694,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44088,
@@ -195831,7 +197898,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 46531,
@@ -195870,9 +197940,9 @@ const APP_DATA = {
       "image": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwapht0pwmaj92@resize_ss640x400",
       "description": "Quán Quán Nhậu Phượng Hoàng - Xuân Diệu tại 123/15/1 Xuân Diệu, P. Trần Phú, phục vụ giao hàng nhanh ShopeeFood Quy Nhơn.",
       "recommendReason": "Quán được cộng đồng ẩm thực Quy Nhơn yêu thích trên ShopeeFood.",
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/46531",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=Qu%C3%A1n%20Nh%E1%BA%ADu%20Ph%C6%B0%E1%BB%A3ng%20Ho%C3%A0ng%20-%20Xu%C3%A2n%20Di%E1%BB%87u",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "15-25 phút",
       "deliveryFee": "15.000đ",
       "deliveryFeeVal": 15000,
@@ -196032,7 +198102,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 1074287,
@@ -196231,7 +198304,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1002336,
@@ -196432,7 +198508,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1032243,
@@ -196631,7 +198710,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1027454,
@@ -196823,7 +198905,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1057130,
@@ -197024,7 +199109,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1219373,
@@ -197225,7 +199313,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1216455,
@@ -197426,7 +199517,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182527,
@@ -197627,7 +199721,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1185764,
@@ -197823,7 +199920,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1183145,
@@ -198019,7 +200119,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16664,
@@ -198215,7 +200318,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44955,
@@ -198412,7 +200518,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 108126,
@@ -198608,7 +200717,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 148026,
@@ -198809,7 +200921,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 690078,
@@ -199006,7 +201121,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 697233,
@@ -199207,7 +201325,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 316370,
@@ -199408,7 +201529,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 633454,
@@ -199609,7 +201733,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 638554,
@@ -199810,7 +201937,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 728933,
@@ -200011,7 +202141,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 733524,
@@ -200212,7 +202345,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16602,
@@ -200413,7 +202549,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1045076,
@@ -200614,7 +202753,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 967986,
@@ -200815,7 +202957,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1202183,
@@ -201014,7 +203159,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1288745,
@@ -201215,7 +203363,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1186741,
@@ -201412,7 +203563,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1235207,
@@ -201611,7 +203765,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1268610,
@@ -201807,7 +203964,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1184031,
@@ -201999,7 +204159,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267996,
@@ -202038,9 +204201,9 @@ const APP_DATA = {
       "image": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwhxhlsgbv17d4@resize_ss640x400",
       "description": "Quán Biển Hồ Cafe tại Đầm Sinh Thái Đống Đa, phục vụ giao hàng nhanh ShopeeFood Quy Nhơn.",
       "recommendReason": "Quán được cộng đồng ẩm thực Quy Nhơn yêu thích trên ShopeeFood.",
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/267996",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=Bi%E1%BB%83n%20H%E1%BB%93%20Cafe",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "15-25 phút",
       "deliveryFee": "15.000đ",
       "deliveryFeeVal": 15000,
@@ -202195,7 +204358,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 44212,
@@ -202396,7 +204562,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1057764,
@@ -202588,7 +204757,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1193248,
@@ -202789,7 +204961,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1253562,
@@ -202981,7 +205156,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1302717,
@@ -203177,7 +205355,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1311818,
@@ -203378,7 +205559,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1280158,
@@ -203574,7 +205758,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1262751,
@@ -203775,7 +205962,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181536,
@@ -203976,7 +206166,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1193580,
@@ -204172,7 +206365,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 887501,
@@ -204211,9 +206407,9 @@ const APP_DATA = {
       "image": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lw8i0ve4lwbd83@resize_ss640x400",
       "description": "Quán Whisky - Quán Nhậu Hải Sản tại Lô 22 Võ Thị Yến, phục vụ giao hàng nhanh ShopeeFood Quy Nhơn.",
       "recommendReason": "Quán được cộng đồng ẩm thực Quy Nhơn yêu thích trên ShopeeFood.",
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/887501",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=Whisky%20-%20Qu%C3%A1n%20Nh%E1%BA%ADu%20H%E1%BA%A3i%20S%E1%BA%A3n",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "15-25 phút",
       "deliveryFee": "15.000đ",
       "deliveryFeeVal": 15000,
@@ -204371,7 +206567,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 776848,
@@ -204572,7 +206771,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 794342,
@@ -204773,7 +206975,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1027899,
@@ -204812,9 +207017,9 @@ const APP_DATA = {
       "image": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwi813u9m1gb15@resize_ss640x400",
       "description": "Quán 69 Pub tại Võ Thị Yến, P. Nguyễn Văn Cừ, phục vụ giao hàng nhanh ShopeeFood Quy Nhơn.",
       "recommendReason": "Quán được cộng đồng ẩm thực Quy Nhơn yêu thích trên ShopeeFood.",
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/1027899",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=69%20Pub",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "15-25 phút",
       "deliveryFee": "15.000đ",
       "deliveryFeeVal": 15000,
@@ -204974,7 +207179,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 46541,
@@ -205173,7 +207381,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16965,
@@ -205369,7 +207580,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 227927,
@@ -205570,7 +207784,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 230264,
@@ -205609,9 +207826,9 @@ const APP_DATA = {
       "image": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwesvgjddx3v25@resize_ss640x400",
       "description": "Quán Nhà Hàng Tiệc Cưới Tuấn Anh tại 29 Diên Hồng, phục vụ giao hàng nhanh ShopeeFood Quy Nhơn.",
       "recommendReason": "Quán được cộng đồng ẩm thực Quy Nhơn yêu thích trên ShopeeFood.",
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/230264",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=Nh%C3%A0%20H%C3%A0ng%20Ti%E1%BB%87c%20C%C6%B0%E1%BB%9Bi%20Tu%E1%BA%A5n%20Anh",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "15-25 phút",
       "deliveryFee": "15.000đ",
       "deliveryFeeVal": 15000,
@@ -205771,7 +207988,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 217806,
@@ -205968,7 +208188,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 217847,
@@ -206169,7 +208392,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257708,
@@ -206370,7 +208596,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257731,
@@ -206571,7 +208800,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242240,
@@ -206767,7 +208999,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 258104,
@@ -206964,7 +209199,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257323,
@@ -207161,7 +209399,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44953,
@@ -207358,7 +209599,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 49971,
@@ -207559,7 +209803,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1128564,
@@ -207760,7 +210007,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177841,
@@ -207957,7 +210207,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179748,
@@ -208158,7 +210411,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177720,
@@ -208355,7 +210611,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182046,
@@ -208556,7 +210815,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1234929,
@@ -208753,7 +211015,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179522,
@@ -208950,7 +211215,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1187613,
@@ -209151,7 +211419,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 109336,
@@ -209190,9 +211461,9 @@ const APP_DATA = {
       "image": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwb6vn1txmmz5f@resize_ss640x400",
       "description": "Quán Panorama Bar - Rooftop Bar tại 489 An Dương Vương, P. Nguyễn Văn Cừ, phục vụ giao hàng nhanh ShopeeFood Quy Nhơn.",
       "recommendReason": "Quán được cộng đồng ẩm thực Quy Nhơn yêu thích trên ShopeeFood.",
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/109336",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=Panorama%20Bar%20-%20Rooftop%20Bar",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "15-25 phút",
       "deliveryFee": "15.000đ",
       "deliveryFeeVal": 15000,
@@ -209352,7 +211623,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 682943,
@@ -209553,7 +211827,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 712539,
@@ -209754,7 +212031,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 715077,
@@ -209955,7 +212235,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 628674,
@@ -210156,7 +212439,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 310302,
@@ -210357,7 +212643,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 670039,
@@ -210558,7 +212847,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 775648,
@@ -210759,7 +213051,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 227892,
@@ -210798,9 +213093,9 @@ const APP_DATA = {
       "image": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwhhgx7d1syja4@resize_ss640x400",
       "description": "Quán Top Pub tại 14 An Dương Vương, phục vụ giao hàng nhanh ShopeeFood Quy Nhơn.",
       "recommendReason": "Quán được cộng đồng ẩm thực Quy Nhơn yêu thích trên ShopeeFood.",
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/227892",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=Top%20Pub",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "15-25 phút",
       "deliveryFee": "15.000đ",
       "deliveryFeeVal": 15000,
@@ -210960,7 +213255,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 219569,
@@ -210999,9 +213297,9 @@ const APP_DATA = {
       "image": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwf9491pl6mz20@resize_ss640x400",
       "description": "Quán Ngẫu Club tại 34 An Dương Vương, phục vụ giao hàng nhanh ShopeeFood Quy Nhơn.",
       "recommendReason": "Quán được cộng đồng ẩm thực Quy Nhơn yêu thích trên ShopeeFood.",
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/219569",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=Ng%E1%BA%ABu%20Club",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "15-25 phút",
       "deliveryFee": "15.000đ",
       "deliveryFeeVal": 15000,
@@ -211161,7 +213459,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 211565,
@@ -211357,7 +213658,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 266473,
@@ -211558,7 +213862,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 665578,
@@ -211759,7 +214066,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 667606,
@@ -211960,7 +214270,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 697269,
@@ -212157,7 +214470,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660662,
@@ -212358,7 +214674,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660665,
@@ -212557,7 +214876,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660667,
@@ -212756,7 +215078,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 870243,
@@ -212957,7 +215282,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 697268,
@@ -213156,7 +215484,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 697270,
@@ -213357,7 +215688,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 667608,
@@ -213549,7 +215883,10 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179981,
@@ -213746,7 +216083,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1235462,
@@ -213947,7 +216287,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1257644,
@@ -214144,7 +216487,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1185978,
@@ -214341,7 +216687,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1244780,
@@ -214537,7 +216886,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1306443,
@@ -214738,7 +217090,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180467,
@@ -214939,7 +217294,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1217226,
@@ -215136,7 +217494,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44074,
@@ -215333,7 +217694,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 122145,
@@ -215534,7 +217898,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 122841,
@@ -215735,7 +218102,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 119750,
@@ -215936,7 +218306,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 127059,
@@ -216133,7 +218506,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 91112,
@@ -216330,7 +218706,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1021694,
@@ -216527,7 +218906,10 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1178032,
@@ -216728,7 +219110,10 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179436,
@@ -216928,7 +219313,10 @@ const APP_DATA = {
           "best_mood": "zen",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180487,
@@ -217127,7 +219515,10 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 36,
@@ -217267,7 +219658,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 13,
@@ -217387,9 +219781,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/hai-loc-quan-hai-san-binh-dan",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Hai%20L%E1%BB%99c%20Qu%C3%A1n%20-%20H%E1%BA%A3i%20S%E1%BA%A3n%20B%C3%ACnh%20D%C3%A2n",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "30 - 45 phút",
       "deliveryFee": "22.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 22000,
@@ -217405,7 +219799,10 @@ const APP_DATA = {
       "attributes": [
         "salty",
         "sour"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 166,
@@ -217551,7 +219948,10 @@ const APP_DATA = {
         "heavy",
         "hot_soup",
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 197,
@@ -217700,7 +220100,10 @@ const APP_DATA = {
         "salty",
         "sour",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 220,
@@ -217841,7 +220244,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "sour"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 122653,
@@ -218009,7 +220415,13 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 706582,
@@ -218178,6 +220590,15 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false,
+      "deliveryPlatform": "ShopeeFood",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ding%20Tea",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ding%20Tea",
+      "tags": [
+        "#ShopeeFood"
       ]
     },
     {
@@ -218346,7 +220767,13 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 176485,
@@ -218514,7 +220941,13 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 282844,
@@ -218682,7 +221115,13 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 210706,
@@ -218846,6 +221285,15 @@ const APP_DATA = {
           "best_mood": "budget",
           "source": "ShopeeFood"
         }
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false,
+      "deliveryPlatform": "ShopeeFood",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=C%C6%A1m%20Ni%C3%AAu%20H%E1%BB%99i%20An",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=C%C6%A1m%20Ni%C3%AAu%20H%E1%BB%99i%20An",
+      "tags": [
+        "#ShopeeFood"
       ]
     },
     {
@@ -219015,7 +221463,13 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 624784,
@@ -219183,7 +221637,13 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 1014062,
@@ -219351,6 +221811,15 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false,
+      "deliveryPlatform": "ShopeeFood",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Anya%20Hotel%20Quy%20Nh%C6%A1n",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Anya%20Hotel%20Quy%20Nh%C6%A1n",
+      "tags": [
+        "#ShopeeFood"
       ]
     },
     {
@@ -219522,7 +221991,13 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 233533,
@@ -219693,6 +222168,15 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false,
+      "deliveryPlatform": "ShopeeFood",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%E1%BA%A3i%20S%E1%BA%A3n%20Ho%C3%A0ng%20Mi",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%E1%BA%A3i%20S%E1%BA%A3n%20Ho%C3%A0ng%20Mi",
+      "tags": [
+        "#ShopeeFood"
       ]
     },
     {
@@ -219862,6 +222346,15 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false,
+      "deliveryPlatform": "ShopeeFood",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ho%C3%A0ng%20H%E1%BA%ADu%20Restaurant",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ho%C3%A0ng%20H%E1%BA%ADu%20Restaurant",
+      "tags": [
+        "#ShopeeFood"
       ]
     },
     {
@@ -220033,6 +222526,15 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false,
+      "deliveryPlatform": "ShopeeFood",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nh%C3%A0%20H%C3%A0ng%20H%E1%BA%A3i%20S%E1%BA%A3n%20H%C6%B0%C6%A1ng%20Bi%E1%BB%83n",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nh%C3%A0%20H%C3%A0ng%20H%E1%BA%A3i%20S%E1%BA%A3n%20H%C6%B0%C6%A1ng%20Bi%E1%BB%83n",
+      "tags": [
+        "#ShopeeFood"
       ]
     },
     {
@@ -220201,6 +222703,15 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false,
+      "deliveryPlatform": "ShopeeFood",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Hai%20%C4%90e%CC%A3p%202",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Hai%20%C4%90e%CC%A3p%202",
+      "tags": [
+        "#ShopeeFood"
       ]
     },
     {
@@ -220369,7 +222880,13 @@ const APP_DATA = {
           "best_mood": "refreshing",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 650047,
@@ -220540,7 +223057,13 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 162958,
@@ -220710,7 +223233,13 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 287448,
@@ -220880,7 +223409,13 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 131616,
@@ -221052,6 +223587,15 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false,
+      "deliveryPlatform": "ShopeeFood",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20V%C6%B0%E1%BB%9Dn%20S%C3%A1u%20Cao",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20V%C6%B0%E1%BB%9Dn%20S%C3%A1u%20Cao",
+      "tags": [
+        "#ShopeeFood"
       ]
     },
     {
@@ -221223,7 +223767,13 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 254843,
@@ -221395,6 +223945,15 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false,
+      "deliveryPlatform": "ShopeeFood",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20B%C3%A8o%20B%C3%A0%20X%C3%AA",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20B%C3%A8o%20B%C3%A0%20X%C3%AA",
+      "tags": [
+        "#ShopeeFood"
       ]
     },
     {
@@ -221567,6 +224126,15 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false,
+      "deliveryPlatform": "ShopeeFood",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Hu%E1%BB%87%20Loan",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Hu%E1%BB%87%20Loan",
+      "tags": [
+        "#ShopeeFood"
       ]
     },
     {
@@ -221737,6 +224305,15 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false,
+      "deliveryPlatform": "ShopeeFood",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%E1%BA%A3i%20S%E1%BA%A3n%20M%E1%BB%99ng%20M%C6%A1",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%E1%BA%A3i%20S%E1%BA%A3n%20M%E1%BB%99ng%20M%C6%A1",
+      "tags": [
+        "#ShopeeFood"
       ]
     },
     {
@@ -221909,6 +224486,15 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false,
+      "deliveryPlatform": "ShopeeFood",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20X%C3%A8o%20B%C3%A0%20N%C4%83m",
+      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20X%C3%A8o%20B%C3%A0%20N%C4%83m",
+      "tags": [
+        "#ShopeeFood"
       ]
     },
     {
@@ -222079,7 +224665,13 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 766178,
@@ -222249,7 +224841,13 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 706813,
@@ -222417,7 +225015,13 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 226220,
@@ -222587,7 +225191,13 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 693380,
@@ -222757,7 +225367,13 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 719962,
@@ -222927,7 +225543,13 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 757865,
@@ -223097,7 +225719,13 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 852727,
@@ -223267,7 +225895,13 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 673304,
@@ -223437,7 +226071,13 @@ const APP_DATA = {
           "best_mood": "craving",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 90683,
@@ -223605,7 +226245,13 @@ const APP_DATA = {
           "best_mood": "sweet",
           "source": "ShopeeFood"
         }
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true,
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": ""
     },
     {
       "id": 1185688,
@@ -223736,7 +226382,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000070651,
@@ -223867,7 +226516,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1250322,
@@ -224004,7 +226656,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 982322,
@@ -224122,9 +226777,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/beer-pub-vo-thi-yen",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Beer%20Pub%20-%20V%C3%B5%20Th%E1%BB%8B%20Y%E1%BA%BFn",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -224135,7 +226790,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 881257,
@@ -224253,9 +226911,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/vip-pub",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Vip%20Pub",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -224266,7 +226924,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 288617,
@@ -224384,9 +227045,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/diamond-club",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Diamond%20Club",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -224397,7 +227058,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 240126,
@@ -224528,7 +227192,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 871762,
@@ -224646,9 +227313,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/the-sine-pub",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=The%20Sine%20Pub",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -224659,7 +227326,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 692913,
@@ -224777,9 +227447,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/bar-cho-dem-quy-nhon",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Bar%20Ch%E1%BB%A3%20%C4%90%C3%AAm%20Quy%20Nh%C6%A1n",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -224790,7 +227460,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 219559,
@@ -224908,9 +227581,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/style-pub-bar",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=STYLE%20Pub%20%26%20Bar",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -224921,7 +227594,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 280570,
@@ -225039,9 +227715,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/ocean-pool-bar",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ocean%20Pool%20Bar",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -225052,7 +227728,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 300857,
@@ -225170,9 +227849,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/zero-bar-guitar",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Zero%20-%20Bar%20Guitar",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -225183,7 +227862,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 244125,
@@ -225301,9 +227983,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/diamond-pub",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Diamond%20Pub",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -225314,7 +227996,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 233235,
@@ -225432,9 +228117,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/cali-beer-club",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Cali%20Beer%20Club",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -225445,7 +228130,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 219578,
@@ -225563,9 +228251,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/khoi-pub",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Kh%C3%B3i%20Pub",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -225576,7 +228264,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 1193122,
@@ -225707,7 +228398,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1067562,
@@ -225838,7 +228532,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280574,
@@ -225956,9 +228653,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/prime-view-sky-bar",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Prime%20View%20Sky%20Bar",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -225969,7 +228666,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 1000069978,
@@ -226100,7 +228800,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280569,
@@ -226218,9 +228921,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/wine-cigar-bar",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Wine%20%26%20Cigar%20Bar",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -226231,7 +228934,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 1181166,
@@ -226362,7 +229068,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1247633,
@@ -226493,7 +229202,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1262299,
@@ -226624,7 +229336,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1248244,
@@ -226755,7 +229470,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000069577,
@@ -226886,7 +229604,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1283201,
@@ -227018,7 +229739,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1313640,
@@ -227149,7 +229873,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1226412,
@@ -227280,7 +230007,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1242451,
@@ -227413,7 +230143,10 @@ const APP_DATA = {
         "drinks",
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1261537,
@@ -227544,7 +230277,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1240343,
@@ -227675,7 +230411,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1240321,
@@ -227806,7 +230545,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1251693,
@@ -227937,7 +230679,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1243113,
@@ -228069,7 +230814,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1244495,
@@ -228200,7 +230948,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1240819,
@@ -228331,7 +231082,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1262164,
@@ -228462,7 +231216,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1263301,
@@ -228593,7 +231350,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1292253,
@@ -228724,7 +231484,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1280221,
@@ -228855,7 +231618,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000093235,
@@ -228986,7 +231752,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1268444,
@@ -229117,7 +231886,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1241863,
@@ -229248,7 +232020,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1251074,
@@ -229382,7 +232157,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1315505,
@@ -229513,7 +232291,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1239978,
@@ -229644,7 +232425,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1313979,
@@ -229775,7 +232559,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1313996,
@@ -229906,7 +232693,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000101512,
@@ -230037,7 +232827,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1273855,
@@ -230168,7 +232961,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 875845,
@@ -230299,7 +233095,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 863757,
@@ -230430,7 +233229,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 883150,
@@ -230561,7 +233363,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1269437,
@@ -230692,7 +233497,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1226829,
@@ -230823,7 +233631,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1227023,
@@ -230954,7 +233765,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1217160,
@@ -231089,7 +233903,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1217852,
@@ -231220,7 +234037,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1225494,
@@ -231351,7 +234171,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1260604,
@@ -231485,7 +234308,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1266391,
@@ -231619,7 +234445,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1230763,
@@ -231753,7 +234582,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1240830,
@@ -231886,7 +234718,10 @@ const APP_DATA = {
         "crunchy",
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1233711,
@@ -232017,7 +234852,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1234138,
@@ -232150,7 +234988,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1248994,
@@ -232283,7 +235124,10 @@ const APP_DATA = {
         "crunchy",
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1248612,
@@ -232417,7 +235261,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1253400,
@@ -232548,7 +235395,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1247610,
@@ -232683,7 +235533,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000012136,
@@ -232816,7 +235669,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000073173,
@@ -232950,7 +235806,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1246735,
@@ -233082,7 +235941,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1239922,
@@ -233217,7 +236079,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1243022,
@@ -233352,7 +236217,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1256412,
@@ -233483,7 +236351,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000104726,
@@ -233615,7 +236486,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1216125,
@@ -233746,7 +236620,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1219608,
@@ -233881,7 +236758,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1198628,
@@ -234016,7 +236896,10 @@ const APP_DATA = {
         "crunchy",
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 749705,
@@ -234147,7 +237030,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1178624,
@@ -234281,7 +237167,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 684063,
@@ -234412,7 +237301,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 735734,
@@ -234543,7 +237435,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 748884,
@@ -234675,7 +237570,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1292351,
@@ -234808,7 +237706,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1248153,
@@ -234939,7 +237840,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1318021,
@@ -235070,7 +237974,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1301087,
@@ -235201,7 +238108,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1219918,
@@ -235332,7 +238242,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1278027,
@@ -235467,7 +238380,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1304590,
@@ -235598,7 +238514,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1212778,
@@ -235729,7 +238648,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1193333,
@@ -235860,7 +238782,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1192443,
@@ -235991,7 +238916,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181922,
@@ -236122,7 +239050,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180133,
@@ -236254,7 +239185,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1314885,
@@ -236387,7 +239321,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179454,
@@ -236518,7 +239455,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179740,
@@ -236649,7 +239589,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179912,
@@ -236780,7 +239723,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1227408,
@@ -236914,7 +239860,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000070419,
@@ -237045,7 +239994,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 259111,
@@ -237176,7 +240128,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 661091,
@@ -237307,7 +240262,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 255584,
@@ -237438,7 +240396,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 711614,
@@ -237569,7 +240530,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 884304,
@@ -237702,7 +240666,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 748191,
@@ -237833,7 +240800,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257124,
@@ -237970,7 +240940,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 253528,
@@ -238101,7 +241074,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257671,
@@ -238234,7 +241210,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257591,
@@ -238365,7 +241344,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1057740,
@@ -238502,7 +241484,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 694170,
@@ -238633,7 +241618,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 694171,
@@ -238768,7 +241756,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 241645,
@@ -238903,7 +241894,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 315601,
@@ -239034,7 +242028,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1313634,
@@ -239168,7 +242165,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1297279,
@@ -239299,7 +242299,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1183996,
@@ -239432,7 +242435,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1300506,
@@ -239563,7 +242569,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1291672,
@@ -239694,7 +242703,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1292721,
@@ -239825,7 +242837,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1266163,
@@ -239960,7 +242975,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000102624,
@@ -240094,7 +243112,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 658105,
@@ -240227,7 +243248,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1232502,
@@ -240362,7 +243386,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1245233,
@@ -240493,7 +243520,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17496,
@@ -240626,7 +243656,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1292038,
@@ -240760,7 +243793,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 123435,
@@ -240891,7 +243927,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44188,
@@ -241026,7 +244065,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 689105,
@@ -241160,7 +244202,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 699596,
@@ -241294,7 +244339,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 705432,
@@ -241427,7 +244475,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 711746,
@@ -241558,7 +244609,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 627969,
@@ -241690,7 +244744,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 735105,
@@ -241824,7 +244881,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 696275,
@@ -241957,7 +245017,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 163203,
@@ -242088,7 +245151,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 249625,
@@ -242219,7 +245285,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 225413,
@@ -242350,7 +245419,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 167773,
@@ -242485,7 +245557,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 254924,
@@ -242620,7 +245695,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 218014,
@@ -242755,7 +245833,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244062,
@@ -242886,7 +245967,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 697701,
@@ -243017,7 +246101,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 709383,
@@ -243148,7 +246235,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 716223,
@@ -243281,7 +246371,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 269168,
@@ -243414,7 +246507,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 741711,
@@ -243548,7 +246644,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 258294,
@@ -243682,7 +246781,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181665,
@@ -243817,7 +246919,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1022479,
@@ -243950,7 +247055,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1184001,
@@ -244083,7 +247191,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 144099,
@@ -244214,7 +247325,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000078625,
@@ -244347,7 +247461,10 @@ const APP_DATA = {
         "hot_soup",
         "salty",
         "sour"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000073599,
@@ -244478,7 +247595,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1282867,
@@ -244609,7 +247729,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 258095,
@@ -244741,7 +247864,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 258283,
@@ -244876,7 +248002,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 258293,
@@ -245009,7 +248138,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 258295,
@@ -245140,7 +248272,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 258179,
@@ -245275,7 +248410,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 258186,
@@ -245408,7 +248546,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 254915,
@@ -245543,7 +248684,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 254922,
@@ -245676,7 +248820,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 254928,
@@ -245809,7 +248956,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 254933,
@@ -245942,7 +249092,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 254934,
@@ -246073,7 +249226,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267281,
@@ -246207,7 +249363,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267288,
@@ -246340,7 +249499,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 259396,
@@ -246472,7 +249634,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 265687,
@@ -246604,7 +249769,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 182616,
@@ -246735,7 +249903,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 210140,
@@ -246869,7 +250040,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 904803,
@@ -247002,7 +250176,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 314618,
@@ -247136,7 +250313,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 683755,
@@ -247270,7 +250450,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660856,
@@ -247403,7 +250586,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1290740,
@@ -247534,7 +250720,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 768632,
@@ -247665,7 +250854,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1277338,
@@ -247796,7 +250988,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1202040,
@@ -247927,7 +251122,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1259512,
@@ -248058,7 +251256,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1234472,
@@ -248192,7 +251393,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000069936,
@@ -248324,7 +251528,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 260552,
@@ -248455,7 +251662,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 256727,
@@ -248586,7 +251796,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 263926,
@@ -248717,7 +251930,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 263893,
@@ -248848,7 +252064,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 263899,
@@ -248966,9 +252185,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/huong-bien-hai-san-tuoi-song",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%C6%B0%C6%A1ng%20Bi%E1%BB%83n%20-%20H%E1%BA%A3i%20S%E1%BA%A3n%20T%C6%B0%C6%A1i%20S%E1%BB%91ng",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -248979,7 +252198,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 262209,
@@ -249110,7 +252332,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 249601,
@@ -249241,7 +252466,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 240116,
@@ -249372,7 +252600,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242875,
@@ -249503,7 +252734,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 227916,
@@ -249621,9 +252855,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/bo-bien-quan-hai-san-tuoi-song",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%E1%BB%9D%20Bi%E1%BB%83n%20Qu%C3%A1n%20-%20H%E1%BA%A3i%20S%E1%BA%A3n%20T%C6%B0%C6%A1i%20S%E1%BB%91ng",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -249634,7 +252868,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 227765,
@@ -249766,7 +253003,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267863,
@@ -249897,7 +253137,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267864,
@@ -250031,7 +253274,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 265969,
@@ -250162,7 +253408,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 262451,
@@ -250293,7 +253542,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1234019,
@@ -250427,7 +253679,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 243862,
@@ -250560,7 +253815,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 241399,
@@ -250691,7 +253949,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 883145,
@@ -250822,7 +254083,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257718,
@@ -250955,7 +254219,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 694193,
@@ -251088,7 +254355,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 691952,
@@ -251221,7 +254491,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 754855,
@@ -251354,7 +254627,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 792126,
@@ -251487,7 +254763,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 300724,
@@ -251620,7 +254899,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 697699,
@@ -251751,7 +255033,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 683225,
@@ -251885,7 +255170,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 784616,
@@ -252016,7 +255304,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 283700,
@@ -252147,7 +255438,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257714,
@@ -252281,7 +255575,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 295428,
@@ -252415,7 +255712,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1291037,
@@ -252546,7 +255846,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 248550,
@@ -252683,7 +255986,10 @@ const APP_DATA = {
         "crunchy",
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1296845,
@@ -252814,7 +256120,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1222531,
@@ -252948,7 +256257,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1314515,
@@ -253079,7 +256391,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177128,
@@ -253212,7 +256527,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179089,
@@ -253346,7 +256664,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1292137,
@@ -253479,7 +256800,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1228562,
@@ -253614,7 +256938,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1242436,
@@ -253747,7 +257074,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1248236,
@@ -253878,7 +257208,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000073347,
@@ -254009,7 +257342,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1290381,
@@ -254140,7 +257476,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1299768,
@@ -254274,7 +257613,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 43989,
@@ -254407,7 +257749,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 180113,
@@ -254538,7 +257883,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 225199,
@@ -254671,7 +258019,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 859327,
@@ -254802,7 +258153,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1237692,
@@ -254934,7 +258288,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 648387,
@@ -255065,7 +258422,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 766757,
@@ -255199,7 +258559,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 766758,
@@ -255330,7 +258693,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 767641,
@@ -255461,7 +258827,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 767642,
@@ -255594,7 +258963,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 767611,
@@ -255725,7 +259097,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 759976,
@@ -255856,7 +259231,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 757551,
@@ -255987,7 +259365,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280358,
@@ -256118,7 +259499,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 283934,
@@ -256251,7 +259635,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 283701,
@@ -256382,7 +259769,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 284511,
@@ -256513,7 +259903,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 284753,
@@ -256647,7 +260040,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 290547,
@@ -256778,7 +260174,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 661836,
@@ -256913,7 +260312,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 700170,
@@ -257045,7 +260447,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 701328,
@@ -257178,7 +260583,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 719337,
@@ -257312,7 +260720,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 629904,
@@ -257443,7 +260854,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 884737,
@@ -257574,7 +260988,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1273058,
@@ -257705,7 +261122,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 746530,
@@ -257836,7 +261256,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 756864,
@@ -257967,7 +261390,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180921,
@@ -258100,7 +261526,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 143890,
@@ -258218,9 +261647,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/09-club-an-duong-vuong",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=09%20Club%20-%20An%20D%C6%B0%C6%A1ng%20V%C6%B0%C6%A1ng",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -258231,7 +261660,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 993744,
@@ -258362,7 +261794,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 804028,
@@ -258493,7 +261928,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1318071,
@@ -258625,7 +262063,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1313985,
@@ -258756,7 +262197,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180581,
@@ -258887,7 +262331,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000070172,
@@ -259018,7 +262465,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16560,
@@ -259149,7 +262599,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 277568,
@@ -259284,7 +262737,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660817,
@@ -259417,7 +262873,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 665605,
@@ -259550,7 +263009,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 665614,
@@ -259681,7 +263143,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 665574,
@@ -259814,7 +263279,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 679049,
@@ -259945,7 +263413,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 679914,
@@ -260076,7 +263547,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 856833,
@@ -260209,7 +263683,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 886757,
@@ -260327,9 +263804,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/fly-2-homestay-cafe-pub",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Fly%202%20Homestay%20%26%20Cafe%20-%20Pub",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -260340,7 +263817,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 777584,
@@ -260473,7 +263953,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182823,
@@ -260604,7 +264087,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180148,
@@ -260735,7 +264221,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182677,
@@ -260868,7 +264357,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 227449,
@@ -261003,7 +264495,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 225302,
@@ -261134,7 +264629,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 185742,
@@ -261271,7 +264769,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 237754,
@@ -261402,7 +264903,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 274501,
@@ -261533,7 +265037,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 300853,
@@ -261664,7 +265171,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 284808,
@@ -261795,7 +265305,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 693953,
@@ -261926,7 +265439,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 767013,
@@ -262063,7 +265579,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 217839,
@@ -262196,7 +265715,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 794226,
@@ -262331,7 +265853,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257741,
@@ -262465,7 +265990,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 689480,
@@ -262600,7 +266128,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1178617,
@@ -262731,7 +266262,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1281974,
@@ -262862,7 +266396,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 239312,
@@ -262996,7 +266533,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 651415,
@@ -263129,7 +266669,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257118,
@@ -263262,7 +266805,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280376,
@@ -263396,7 +266942,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 776839,
@@ -263527,7 +267076,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 931844,
@@ -263660,7 +267212,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 692844,
@@ -263794,7 +267349,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 804019,
@@ -263925,7 +267483,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280373,
@@ -264060,7 +267621,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 225118,
@@ -264193,7 +267757,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242771,
@@ -264327,7 +267894,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 694184,
@@ -264460,7 +268030,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660652,
@@ -264593,7 +268166,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 712547,
@@ -264724,7 +268300,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1294661,
@@ -264858,7 +268437,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1298391,
@@ -264992,7 +268574,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000073617,
@@ -265123,7 +268708,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000074269,
@@ -265254,7 +268842,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000090844,
@@ -265389,7 +268980,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1282935,
@@ -265522,7 +269116,10 @@ const APP_DATA = {
         "crunchy",
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000080263,
@@ -265655,7 +269252,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000089100,
@@ -265789,7 +269389,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 624862,
@@ -265923,7 +269526,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 645727,
@@ -266056,7 +269662,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 739453,
@@ -266189,7 +269798,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 865772,
@@ -266323,7 +269935,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 649530,
@@ -266458,7 +270073,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660646,
@@ -266589,7 +270207,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244324,
@@ -266720,7 +270341,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244326,
@@ -266853,7 +270477,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 238024,
@@ -266984,7 +270611,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242854,
@@ -267117,7 +270747,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 872953,
@@ -267252,7 +270885,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1271454,
@@ -267383,7 +271019,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1234660,
@@ -267516,7 +271155,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1196560,
@@ -267647,7 +271289,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181752,
@@ -267781,7 +271426,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1183218,
@@ -267914,7 +271562,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1189179,
@@ -268045,7 +271696,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180181,
@@ -268176,7 +271830,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179412,
@@ -268307,7 +271964,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244955,
@@ -268438,7 +272098,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1061233,
@@ -268569,7 +272232,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 645695,
@@ -268702,7 +272368,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 713549,
@@ -268839,7 +272508,10 @@ const APP_DATA = {
         "crunchy",
         "hot_soup",
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 771662,
@@ -268972,7 +272644,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 266469,
@@ -269107,7 +272782,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180546,
@@ -269240,7 +272918,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1313973,
@@ -269371,7 +273052,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1260434,
@@ -269502,7 +273186,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1244708,
@@ -269633,7 +273320,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1252178,
@@ -269766,7 +273456,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1299775,
@@ -269897,7 +273590,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 45342,
@@ -270028,7 +273724,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1219374,
@@ -270159,7 +273858,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 227923,
@@ -270292,7 +273994,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 227446,
@@ -270427,7 +274132,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 238071,
@@ -270558,7 +274266,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 246157,
@@ -270693,7 +274404,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 281023,
@@ -270824,7 +274538,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 265954,
@@ -270955,7 +274672,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 663036,
@@ -271087,7 +274807,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 689359,
@@ -271222,7 +274945,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 705516,
@@ -271357,7 +275083,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 704135,
@@ -271491,7 +275220,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 710270,
@@ -271625,7 +275357,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 733720,
@@ -271760,7 +275495,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 775642,
@@ -271891,7 +275629,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 785372,
@@ -272025,7 +275766,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1207147,
@@ -272158,7 +275902,10 @@ const APP_DATA = {
         "crunchy",
         "hot_soup",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182847,
@@ -272291,7 +276038,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1303228,
@@ -272422,7 +276172,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1247154,
@@ -272553,7 +276306,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 45352,
@@ -272686,7 +276442,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 49902,
@@ -272817,7 +276576,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44605,
@@ -272948,7 +276710,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 716241,
@@ -273083,7 +276848,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 761724,
@@ -273214,7 +276982,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16718,
@@ -273345,7 +277116,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1236243,
@@ -273476,7 +277250,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000070879,
@@ -273607,7 +277384,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 895330,
@@ -273740,7 +277520,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000080458,
@@ -273858,9 +277641,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/hai-san-cu-lao-xanh-58-le-duan",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=H%E1%BA%A3i%20S%E1%BA%A3n%20C%C3%B9%20Lao%20Xanh%20-%2058%20L%C3%AA%20Du%E1%BA%A9n",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -273871,7 +277654,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 16657,
@@ -274002,7 +277788,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 155583,
@@ -274133,7 +277922,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 682474,
@@ -274264,7 +278056,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 692909,
@@ -274397,7 +278192,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 692910,
@@ -274531,7 +278329,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 692916,
@@ -274662,7 +278463,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660343,
@@ -274796,7 +278600,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 236520,
@@ -274927,7 +278734,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 229346,
@@ -275058,7 +278868,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1295710,
@@ -275189,7 +279002,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182814,
@@ -275320,7 +279136,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280544,
@@ -275451,7 +279270,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 281617,
@@ -275582,7 +279404,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 283395,
@@ -275713,7 +279538,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 265795,
@@ -275844,7 +279672,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 627958,
@@ -275975,7 +279806,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 692907,
@@ -276106,7 +279940,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 692911,
@@ -276238,7 +280075,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 692912,
@@ -276370,7 +280210,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 723581,
@@ -276501,7 +280344,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sour"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 716242,
@@ -276636,7 +280482,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 283400,
@@ -276767,7 +280616,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 874523,
@@ -276900,7 +280752,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 877022,
@@ -277033,7 +280888,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 713383,
@@ -277151,9 +281009,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/oscar-quan-lau-buffet-nuong-79k-dien-hong",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Oscar%20Qu%C3%A1n%20-%20L%E1%BA%A9u%20%26%20Buffet%20N%C6%B0%E1%BB%9Bng%2079K%20-%20Di%C3%AAn%20H%E1%BB%93ng",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -277165,7 +281023,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 1216019,
@@ -277296,7 +281157,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1193163,
@@ -277427,7 +281291,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1273769,
@@ -277561,7 +281428,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000073030,
@@ -277692,7 +281562,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 89016,
@@ -277827,7 +281700,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 89014,
@@ -277945,9 +281821,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/quan-nhau-huynh-lai-dien-hong",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20Nh%E1%BA%ADu%20Hu%E1%BB%B3nh%20Lai%20-%20Di%C3%AAn%20H%E1%BB%93ng",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -277958,7 +281834,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 89021,
@@ -278076,9 +281955,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/quan-nhau-hong-phong-dien-hong",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20Nh%E1%BA%ADu%20H%E1%BB%93ng%20Phong%20-%20Di%C3%AAn%20H%E1%BB%93ng",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -278089,7 +281968,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 89746,
@@ -278220,7 +282102,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 231721,
@@ -278355,7 +282240,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242223,
@@ -278486,7 +282374,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 283397,
@@ -278617,7 +282508,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 266447,
@@ -278748,7 +282642,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 644354,
@@ -278879,7 +282776,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 694227,
@@ -279010,7 +282910,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 675516,
@@ -279144,7 +283047,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 704249,
@@ -279276,7 +283182,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 742636,
@@ -279411,7 +283320,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 742637,
@@ -279546,7 +283458,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 742639,
@@ -279680,7 +283595,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 737731,
@@ -279811,7 +283729,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 761668,
@@ -279945,7 +283866,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 792678,
@@ -280076,7 +284000,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 787581,
@@ -280208,7 +284135,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1217218,
@@ -280339,7 +284269,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1290001,
@@ -280474,7 +284407,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000082752,
@@ -280607,7 +284543,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1230582,
@@ -280738,7 +284677,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179529,
@@ -280869,7 +284811,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1240081,
@@ -281004,7 +284949,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 91475,
@@ -281138,7 +285086,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 777948,
@@ -281273,7 +285224,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1192310,
@@ -281406,7 +285360,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1292706,
@@ -281539,7 +285496,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 248901,
@@ -281676,7 +285636,10 @@ const APP_DATA = {
         "crunchy",
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1294980,
@@ -281807,7 +285770,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1295708,
@@ -281940,7 +285906,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1184148,
@@ -282071,7 +286040,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1316267,
@@ -282202,7 +286174,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1317975,
@@ -282333,7 +286308,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1316464,
@@ -282466,7 +286444,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1242803,
@@ -282601,7 +286582,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000079959,
@@ -282734,7 +286718,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1266400,
@@ -282869,7 +286856,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1291665,
@@ -283000,7 +286990,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1311702,
@@ -283131,7 +287124,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180249,
@@ -283266,7 +287262,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000073119,
@@ -283397,7 +287396,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000070736,
@@ -283530,7 +287532,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000092748,
@@ -283661,7 +287666,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1262612,
@@ -283794,7 +287802,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1259835,
@@ -283925,7 +287936,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1276680,
@@ -284058,7 +288072,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1276406,
@@ -284189,7 +288206,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1280174,
@@ -284320,7 +288340,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1267809,
@@ -284451,7 +288474,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1277513,
@@ -284582,7 +288608,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1228638,
@@ -284715,7 +288744,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1221566,
@@ -284848,7 +288880,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1233869,
@@ -284979,7 +289014,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1240874,
@@ -285110,7 +289148,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1284244,
@@ -285243,7 +289284,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000082259,
@@ -285378,7 +289422,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1270102,
@@ -285511,7 +289558,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000077814,
@@ -285642,7 +289692,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1301594,
@@ -285773,7 +289826,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 91277,
@@ -285891,9 +289947,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/bia-hoi-phu-minh-hoang-van-thu",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Bia%20H%C6%A1i%20Phu%20Minh%20-%20Ho%C3%A0ng%20V%C4%83n%20Th%E1%BB%A5",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -285904,7 +289960,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 257396,
@@ -286039,7 +290098,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257400,
@@ -286170,7 +290232,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257401,
@@ -286303,7 +290368,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257390,
@@ -286438,7 +290506,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257713,
@@ -286570,7 +290641,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 227925,
@@ -286703,7 +290777,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 234298,
@@ -286834,7 +290911,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686961,
@@ -286967,7 +291047,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 679054,
@@ -287098,7 +291181,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686963,
@@ -287231,7 +291317,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686971,
@@ -287364,7 +291453,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 282062,
@@ -287495,7 +291587,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 269170,
@@ -287628,7 +291723,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 713040,
@@ -287760,7 +291858,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1275814,
@@ -287891,7 +291992,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 278827,
@@ -288022,7 +292126,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280849,
@@ -288153,7 +292260,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 265955,
@@ -288284,7 +292394,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 310865,
@@ -288415,7 +292528,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 295982,
@@ -288546,7 +292662,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686821,
@@ -288679,7 +292798,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686826,
@@ -288813,7 +292935,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686828,
@@ -288947,7 +293072,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686829,
@@ -289078,7 +293206,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686831,
@@ -289209,7 +293340,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686817,
@@ -289340,7 +293474,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686818,
@@ -289471,7 +293608,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686966,
@@ -289602,7 +293742,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686969,
@@ -289733,7 +293876,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686972,
@@ -289864,7 +294010,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686951,
@@ -289995,7 +294144,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686952,
@@ -290126,7 +294278,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686948,
@@ -290257,7 +294412,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686820,
@@ -290390,7 +294548,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 223733,
@@ -290523,7 +294684,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 270106,
@@ -290657,7 +294821,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 669922,
@@ -290791,7 +294958,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244079,
@@ -290926,7 +295096,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 726198,
@@ -291057,7 +295230,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 289948,
@@ -291188,7 +295364,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 733509,
@@ -291321,7 +295500,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 725163,
@@ -291455,7 +295637,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181486,
@@ -291590,7 +295775,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16625,
@@ -291721,7 +295909,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17062,
@@ -291856,7 +296047,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 46429,
@@ -291989,7 +296183,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 46394,
@@ -292120,7 +296317,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 46398,
@@ -292251,7 +296451,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 46407,
@@ -292383,7 +296586,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 154839,
@@ -292514,7 +296720,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 261872,
@@ -292647,7 +296856,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 276516,
@@ -292778,7 +296990,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 277729,
@@ -292911,7 +297126,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 270107,
@@ -293046,7 +297264,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 275505,
@@ -293177,7 +297398,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 314606,
@@ -293308,7 +297532,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 317412,
@@ -293439,7 +297666,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 636679,
@@ -293570,7 +297800,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 669923,
@@ -293705,7 +297938,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 710487,
@@ -293836,7 +298072,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 719798,
@@ -293970,7 +298209,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 885004,
@@ -294101,7 +298343,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 763175,
@@ -294232,7 +298477,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 764443,
@@ -294363,7 +298611,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 759978,
@@ -294494,7 +298745,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 767266,
@@ -294628,7 +298882,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 767267,
@@ -294759,7 +299016,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 776211,
@@ -294890,7 +299150,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 771015,
@@ -295021,7 +299284,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 771018,
@@ -295152,7 +299418,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 771004,
@@ -295286,7 +299555,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 770870,
@@ -295420,7 +299692,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 783880,
@@ -295556,7 +299831,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 783586,
@@ -295688,7 +299966,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1263045,
@@ -295819,7 +300100,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 859415,
@@ -295952,7 +300236,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1052725,
@@ -296083,7 +300370,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 780405,
@@ -296214,7 +300504,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 700041,
@@ -296349,7 +300642,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1288496,
@@ -296480,7 +300776,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 140392,
@@ -296613,7 +300912,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 875823,
@@ -296748,7 +301050,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1243315,
@@ -296881,7 +301186,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1238049,
@@ -297013,7 +301321,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000077062,
@@ -297144,7 +301455,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000079475,
@@ -297275,7 +301589,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1066717,
@@ -297406,7 +301723,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1013116,
@@ -297539,7 +301859,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1252949,
@@ -297670,7 +301993,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267186,
@@ -297801,7 +302127,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 234117,
@@ -297932,7 +302261,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280368,
@@ -298064,7 +302396,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 668138,
@@ -298196,7 +302531,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 789533,
@@ -298331,7 +302669,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 781715,
@@ -298463,7 +302804,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 281017,
@@ -298594,7 +302938,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 281019,
@@ -298725,7 +303072,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244356,
@@ -298856,7 +303206,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244344,
@@ -298987,7 +303340,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244345,
@@ -299122,7 +303478,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 249590,
@@ -299254,7 +303613,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177852,
@@ -299385,7 +303747,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179425,
@@ -299516,7 +303881,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180805,
@@ -299651,7 +304019,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1313312,
@@ -299782,7 +304153,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1311248,
@@ -299915,7 +304289,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000098228,
@@ -300046,7 +304423,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1178477,
@@ -300177,7 +304557,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1195863,
@@ -300308,7 +304691,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1244922,
@@ -300439,7 +304825,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 264129,
@@ -300570,7 +304959,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 123970,
@@ -300703,7 +305095,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1312848,
@@ -300834,7 +305229,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1186731,
@@ -300965,7 +305363,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1249333,
@@ -301096,7 +305497,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1267131,
@@ -301231,7 +305635,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1315003,
@@ -301366,7 +305773,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1236549,
@@ -301497,7 +305907,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1239203,
@@ -301631,7 +306044,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1260907,
@@ -301762,7 +306178,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17053,
@@ -301893,7 +306312,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16974,
@@ -302024,7 +306446,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 85862,
@@ -302158,7 +306583,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1236364,
@@ -302291,7 +306719,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1261410,
@@ -302424,7 +306855,10 @@ const APP_DATA = {
         "crunchy",
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 184319,
@@ -302555,7 +306989,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 249886,
@@ -302690,7 +307127,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1272427,
@@ -302821,7 +307261,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267718,
@@ -302952,7 +307395,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 293820,
@@ -303085,7 +307531,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 293810,
@@ -303216,7 +307665,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 273834,
@@ -303347,7 +307799,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 275230,
@@ -303478,7 +307933,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 275539,
@@ -303609,7 +308067,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 275128,
@@ -303740,7 +308201,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 642629,
@@ -303871,7 +308335,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 283942,
@@ -304002,7 +308469,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 290694,
@@ -304133,7 +308603,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 883151,
@@ -304264,7 +308737,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1015380,
@@ -304395,7 +308871,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1241900,
@@ -304526,7 +309005,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1257231,
@@ -304660,7 +309142,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1195447,
@@ -304793,7 +309278,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1188891,
@@ -304926,7 +309414,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1236362,
@@ -305057,7 +309548,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1299964,
@@ -305191,7 +309685,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 46111,
@@ -305322,7 +309819,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 79652,
@@ -305456,7 +309956,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 217853,
@@ -305589,7 +310092,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 233047,
@@ -305722,7 +310228,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267715,
@@ -305853,7 +310362,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267716,
@@ -305984,7 +310496,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 240829,
@@ -306115,7 +310630,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 776697,
@@ -306249,7 +310767,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 861575,
@@ -306380,7 +310901,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 787529,
@@ -306511,7 +311035,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 119747,
@@ -306642,7 +311169,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 697382,
@@ -306777,7 +311307,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 248374,
@@ -306908,7 +311441,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 656280,
@@ -307039,7 +311575,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 697702,
@@ -307170,7 +311709,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 245550,
@@ -307307,7 +311849,10 @@ const APP_DATA = {
         "crunchy",
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181121,
@@ -307438,7 +311983,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1224036,
@@ -307572,7 +312120,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 251748,
@@ -307709,7 +312260,10 @@ const APP_DATA = {
         "crunchy",
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 259456,
@@ -307846,7 +312400,10 @@ const APP_DATA = {
         "crunchy",
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179382,
@@ -307981,7 +312538,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1297569,
@@ -308112,7 +312672,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1243246,
@@ -308247,7 +312810,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1299535,
@@ -308378,7 +312944,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1248243,
@@ -308509,7 +313078,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1195431,
@@ -308643,7 +313215,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1268541,
@@ -308775,7 +313350,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1283563,
@@ -308906,7 +313484,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000074901,
@@ -309037,7 +313618,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1225640,
@@ -309168,7 +313752,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1288933,
@@ -309299,7 +313886,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16551,
@@ -309430,7 +314020,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17549,
@@ -309563,7 +314156,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16772,
@@ -309694,7 +314290,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16700,
@@ -309825,7 +314424,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1284269,
@@ -309961,7 +314563,10 @@ const APP_DATA = {
         "crunchy",
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 47315,
@@ -310094,7 +314699,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1237596,
@@ -310228,7 +314836,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 255613,
@@ -310359,7 +314970,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 255615,
@@ -310493,7 +315107,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 255619,
@@ -310626,7 +315243,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 255626,
@@ -310757,7 +315377,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 256780,
@@ -310888,7 +315511,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 261017,
@@ -311019,7 +315645,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 260989,
@@ -311150,7 +315779,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1294156,
@@ -311283,7 +315915,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1185778,
@@ -311415,7 +316050,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17059,
@@ -311546,7 +316184,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1059047,
@@ -311677,7 +316318,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 661657,
@@ -311808,7 +316452,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 663318,
@@ -311940,7 +316587,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 675513,
@@ -312071,7 +316721,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1239626,
@@ -312205,7 +316858,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000083953,
@@ -312336,7 +316992,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1265277,
@@ -312468,7 +317127,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1292107,
@@ -312601,7 +317263,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257735,
@@ -312736,7 +317401,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 675515,
@@ -312871,7 +317539,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660433,
@@ -313004,7 +317675,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 713352,
@@ -313135,7 +317809,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 712976,
@@ -313266,7 +317943,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1044691,
@@ -313397,7 +318077,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1241329,
@@ -313531,7 +318214,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1130266,
@@ -313662,7 +318348,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180576,
@@ -313795,7 +318484,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1184439,
@@ -313926,7 +318618,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182696,
@@ -314057,7 +318752,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179707,
@@ -314188,7 +318886,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177970,
@@ -314319,7 +319020,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 733516,
@@ -314450,7 +319154,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 700050,
@@ -314585,7 +319292,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660820,
@@ -314719,7 +319429,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 693909,
@@ -314850,7 +319563,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 658781,
@@ -314981,7 +319697,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1297020,
@@ -315112,7 +319831,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1293672,
@@ -315248,7 +319970,10 @@ const APP_DATA = {
         "heavy",
         "sour",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1313981,
@@ -315379,7 +320104,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1030283,
@@ -315512,7 +320240,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 748198,
@@ -315647,7 +320378,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 693906,
@@ -315780,7 +320514,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 279254,
@@ -315915,7 +320652,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 255588,
@@ -316051,7 +320791,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 255589,
@@ -316185,7 +320928,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257173,
@@ -316316,7 +321062,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1288490,
@@ -316450,7 +321199,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1192603,
@@ -316583,7 +321335,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 279647,
@@ -316716,7 +321471,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257343,
@@ -316849,7 +321607,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 129485,
@@ -316984,7 +321745,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244329,
@@ -317117,7 +321881,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 281022,
@@ -317250,7 +322017,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 728757,
@@ -317383,7 +322153,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 804050,
@@ -317514,7 +322287,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1293962,
@@ -317645,7 +322421,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1027590,
@@ -317779,7 +322558,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244332,
@@ -317912,7 +322694,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16737,
@@ -318043,7 +322828,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17533,
@@ -318174,7 +322962,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1288098,
@@ -318305,7 +323096,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44528,
@@ -318438,7 +323232,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257337,
@@ -318569,7 +323366,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257339,
@@ -318706,7 +323506,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257344,
@@ -318840,7 +323643,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 245654,
@@ -318975,7 +323781,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244328,
@@ -319106,7 +323915,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244334,
@@ -319241,7 +324053,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 279655,
@@ -319374,7 +324189,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1241566,
@@ -319505,7 +324323,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 683357,
@@ -319636,7 +324457,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 725656,
@@ -319767,7 +324591,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 674380,
@@ -319901,7 +324728,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 782884,
@@ -320032,7 +324862,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 752050,
@@ -320165,7 +324998,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180399,
@@ -320296,7 +325132,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180243,
@@ -320427,7 +325266,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179391,
@@ -320558,7 +325400,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1231164,
@@ -320689,7 +325534,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177249,
@@ -320820,7 +325668,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1183080,
@@ -320951,7 +325802,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182796,
@@ -321082,7 +325936,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1186369,
@@ -321215,7 +326072,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1192985,
@@ -321347,7 +326207,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 716240,
@@ -321480,7 +326343,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 711125,
@@ -321611,7 +326477,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1294372,
@@ -321742,7 +326611,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280607,
@@ -321860,9 +326732,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/buffet-trai-cay-vu-bao",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Buffet%20Tr%C3%A1i%20C%C3%A2y%20-%20V%C5%A9%20B%E1%BA%A3o",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -321873,7 +326745,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 665507,
@@ -322009,7 +326884,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 738956,
@@ -322140,7 +327018,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 908540,
@@ -322271,7 +327152,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 247323,
@@ -322408,7 +327292,10 @@ const APP_DATA = {
         "crunchy",
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1293843,
@@ -322539,7 +327426,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1235039,
@@ -322672,7 +327562,10 @@ const APP_DATA = {
         "crunchy",
         "sour",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1240767,
@@ -322803,7 +327696,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44952,
@@ -322937,7 +327833,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257733,
@@ -323069,7 +327968,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 226705,
@@ -323203,7 +328105,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 235540,
@@ -323334,7 +328239,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 236151,
@@ -323465,7 +328373,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 299493,
@@ -323599,7 +328510,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 690793,
@@ -323733,7 +328647,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 693956,
@@ -323866,7 +328783,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 698076,
@@ -323997,7 +328917,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 712979,
@@ -324128,7 +329051,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 715296,
@@ -324259,7 +329185,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sour"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 742641,
@@ -324392,7 +329321,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1239078,
@@ -324523,7 +329455,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1292260,
@@ -324654,7 +329589,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1226338,
@@ -324789,7 +329727,10 @@ const APP_DATA = {
         "hot_soup",
         "salty",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000069826,
@@ -324920,7 +329861,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1240752,
@@ -325051,7 +329995,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1194878,
@@ -325182,7 +330129,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1202279,
@@ -325313,7 +330263,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180117,
@@ -325446,7 +330399,10 @@ const APP_DATA = {
         "crunchy",
         "sour",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1190441,
@@ -325580,7 +330536,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181072,
@@ -325713,7 +330672,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181051,
@@ -325846,7 +330808,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181483,
@@ -325979,7 +330944,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182844,
@@ -326110,7 +331078,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177767,
@@ -326241,7 +331212,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180804,
@@ -326376,7 +331350,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1215571,
@@ -326507,7 +331484,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 281195,
@@ -326640,7 +331620,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 313158,
@@ -326773,7 +331756,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 293963,
@@ -326904,7 +331890,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267181,
@@ -327037,7 +332026,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1265065,
@@ -327168,7 +332160,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1268743,
@@ -327302,7 +332297,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1227373,
@@ -327436,7 +332434,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44000,
@@ -327569,7 +332570,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 46440,
@@ -327702,7 +332706,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 685867,
@@ -327833,7 +332840,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 636749,
@@ -327964,7 +332974,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244321,
@@ -328095,7 +333108,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244323,
@@ -328226,7 +333242,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242152,
@@ -328359,7 +333378,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 259320,
@@ -328490,7 +333512,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 276579,
@@ -328621,7 +333646,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280645,
@@ -328755,7 +333783,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 249638,
@@ -328889,7 +333920,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 967966,
@@ -329023,7 +334057,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 785766,
@@ -329154,7 +334191,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 230227,
@@ -329288,7 +334328,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1271814,
@@ -329419,7 +334462,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180067,
@@ -329553,7 +334599,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1197808,
@@ -329686,7 +334735,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000073796,
@@ -329819,7 +334871,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 779541,
@@ -329950,7 +335005,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1013944,
@@ -330087,7 +335145,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 130286,
@@ -330218,7 +335279,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 119745,
@@ -330349,7 +335413,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 707803,
@@ -330480,7 +335547,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 771134,
@@ -330615,7 +335685,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 779499,
@@ -330752,7 +335825,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 800498,
@@ -330887,7 +335963,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1292353,
@@ -331019,7 +336098,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1240028,
@@ -331154,7 +336236,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000096213,
@@ -331287,7 +336372,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1288836,
@@ -331420,7 +336508,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000079044,
@@ -331557,7 +336648,10 @@ const APP_DATA = {
         "heavy",
         "hot_soup",
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000084345,
@@ -331688,7 +336782,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000099133,
@@ -331819,7 +336916,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1303772,
@@ -331950,7 +337050,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1295795,
@@ -332081,7 +337184,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1298387,
@@ -332212,7 +337318,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 236498,
@@ -332344,7 +337453,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 240820,
@@ -332477,7 +337589,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 230276,
@@ -332608,7 +337723,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280244,
@@ -332742,7 +337860,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280253,
@@ -332878,7 +337999,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 278920,
@@ -333009,7 +338133,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 278935,
@@ -333141,7 +338268,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 268008,
@@ -333272,7 +338402,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 634372,
@@ -333403,7 +338536,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 636681,
@@ -333534,7 +338670,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 651388,
@@ -333665,7 +338804,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 679584,
@@ -333800,7 +338942,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 664558,
@@ -333931,7 +339076,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 711022,
@@ -334065,7 +339213,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 745647,
@@ -334196,7 +339347,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 734285,
@@ -334330,7 +339484,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 734286,
@@ -334461,7 +339618,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 734288,
@@ -334592,7 +339752,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 734291,
@@ -334723,7 +339886,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 734292,
@@ -334854,7 +340020,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 734293,
@@ -334985,7 +340154,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 775705,
@@ -335118,7 +340290,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 775710,
@@ -335249,7 +340424,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 775715,
@@ -335382,7 +340560,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 775721,
@@ -335513,7 +340694,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 670260,
@@ -335644,7 +340828,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 654459,
@@ -335776,7 +340963,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 670256,
@@ -335907,7 +341097,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 277370,
@@ -336038,7 +341231,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 696310,
@@ -336169,7 +341365,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 798334,
@@ -336300,7 +341499,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 784973,
@@ -336431,7 +341633,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1138249,
@@ -336562,7 +341767,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1178830,
@@ -336695,7 +341903,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179688,
@@ -336830,7 +342041,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1289776,
@@ -336961,7 +342175,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1187628,
@@ -337094,7 +342311,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1194882,
@@ -337225,7 +342445,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1251755,
@@ -337356,7 +342579,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 715413,
@@ -337488,7 +342714,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 795773,
@@ -337620,7 +342849,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242474,
@@ -337755,7 +342987,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181760,
@@ -337892,7 +343127,10 @@ const APP_DATA = {
         "crunchy",
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182727,
@@ -338025,7 +343263,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000091224,
@@ -338157,7 +343398,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 46112,
@@ -338289,7 +343533,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1239116,
@@ -338421,7 +343668,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 91446,
@@ -338553,7 +343803,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 687634,
@@ -338685,7 +343938,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 670377,
@@ -338819,7 +344075,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 650365,
@@ -338951,7 +344210,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 661066,
@@ -339083,7 +344345,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 769933,
@@ -339215,7 +344480,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 269550,
@@ -339346,7 +344614,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 245175,
@@ -339478,7 +344749,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242108,
@@ -339610,7 +344884,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242465,
@@ -339742,7 +345019,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242466,
@@ -339874,7 +345154,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242468,
@@ -340006,7 +345289,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242469,
@@ -340139,7 +345425,10 @@ const APP_DATA = {
         "crunchy",
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242471,
@@ -340271,7 +345560,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242477,
@@ -340403,7 +345695,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242479,
@@ -340535,7 +345830,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242487,
@@ -340667,7 +345965,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 249041,
@@ -340803,7 +346104,10 @@ const APP_DATA = {
         "crunchy",
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 274464,
@@ -340937,7 +346241,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1238344,
@@ -341069,7 +346376,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1195732,
@@ -341200,7 +346510,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1191761,
@@ -341332,7 +346645,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1190662,
@@ -341464,7 +346780,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 236519,
@@ -341596,7 +346915,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 241690,
@@ -341730,7 +347052,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242107,
@@ -341862,7 +347187,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242467,
@@ -341994,7 +347322,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 288285,
@@ -342128,7 +347459,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 233049,
@@ -342259,7 +347593,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 769691,
@@ -342390,7 +347727,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 137377,
@@ -342523,7 +347863,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 44615,
@@ -342656,7 +347999,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 241646,
@@ -342791,7 +348137,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 241420,
@@ -342922,7 +348271,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 879632,
@@ -343056,7 +348408,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000073949,
@@ -343187,7 +348542,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000075519,
@@ -343318,7 +348676,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1233292,
@@ -343449,7 +348810,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16785,
@@ -343580,7 +348944,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17545,
@@ -343711,7 +349078,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1273375,
@@ -343842,7 +349212,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 47275,
@@ -343973,7 +349346,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1216556,
@@ -344106,7 +349482,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1055706,
@@ -344224,9 +349603,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/fresh-juice-bar-coffee",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Fresh%20Juice%20Bar%20Coffee",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -344237,7 +349616,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 267184,
@@ -344368,7 +349750,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257387,
@@ -344501,7 +349886,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 236507,
@@ -344632,7 +350020,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 232535,
@@ -344766,7 +350157,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 238974,
@@ -344897,7 +350291,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242244,
@@ -345028,7 +350425,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 309752,
@@ -345163,7 +350563,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 628957,
@@ -345294,7 +350697,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 632504,
@@ -345425,7 +350831,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 689725,
@@ -345556,7 +350965,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 266472,
@@ -345687,7 +351099,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280364,
@@ -345818,7 +351233,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267185,
@@ -345951,7 +351369,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 288480,
@@ -346082,7 +351503,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 238011,
@@ -346213,7 +351637,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 705971,
@@ -346344,7 +351771,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 704134,
@@ -346479,7 +351909,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 744574,
@@ -346610,7 +352043,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 763177,
@@ -346741,7 +352177,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 776179,
@@ -346872,7 +352311,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 738959,
@@ -347003,7 +352445,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 855567,
@@ -347136,7 +352581,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 264341,
@@ -347267,7 +352715,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 769249,
@@ -347398,7 +352849,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1292817,
@@ -347529,7 +352983,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16866,
@@ -347660,7 +353117,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 16682,
@@ -347791,7 +353251,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267177,
@@ -347922,7 +353385,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267179,
@@ -348054,7 +353520,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 290255,
@@ -348185,7 +353654,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 707450,
@@ -348316,7 +353788,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 657984,
@@ -348447,7 +353922,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180563,
@@ -348578,7 +354056,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1185888,
@@ -348714,7 +354195,10 @@ const APP_DATA = {
         "crunchy",
         "hot_soup",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1179410,
@@ -348847,7 +354331,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 730746,
@@ -348979,7 +354466,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 926750,
@@ -349110,7 +354600,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1234086,
@@ -349241,7 +354734,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1177971,
@@ -349374,7 +354870,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1265149,
@@ -349505,7 +355004,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1267129,
@@ -349638,7 +355140,10 @@ const APP_DATA = {
         "heavy",
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1243843,
@@ -349769,7 +355274,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1272429,
@@ -349903,7 +355411,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1274109,
@@ -350037,7 +355548,10 @@ const APP_DATA = {
         "hot_soup",
         "spicy",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1295276,
@@ -350168,7 +355682,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1228624,
@@ -350299,7 +355816,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1220032,
@@ -350432,7 +355952,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1248653,
@@ -350569,7 +356092,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1256126,
@@ -350704,7 +356230,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1255247,
@@ -350835,7 +356364,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1303098,
@@ -350966,7 +356498,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1215901,
@@ -351099,7 +356634,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1236917,
@@ -351236,7 +356774,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1234777,
@@ -351368,7 +356909,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1302754,
@@ -351499,7 +357043,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1305847,
@@ -351630,7 +357177,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1311695,
@@ -351761,7 +357311,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1301952,
@@ -351892,7 +357445,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1298756,
@@ -352023,7 +357579,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000090290,
@@ -352155,7 +357714,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1268750,
@@ -352286,7 +357848,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1298480,
@@ -352417,7 +357982,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000097841,
@@ -352535,9 +358103,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/quan-nhau-phuong-linh-lau-cua-cau-huynh-tan-phat",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20Nh%E1%BA%ADu%20Ph%C6%B0%C6%A1ng%20Linh%20-%20L%E1%BA%A9u%20Cua%20-%20C%E1%BA%A7u%20Hu%E1%BB%B3nh%20T%E1%BA%A5n%20Ph%C3%A1t",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -352550,7 +358118,10 @@ const APP_DATA = {
         "heavy",
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 1304643,
@@ -352681,7 +358252,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1274809,
@@ -352816,7 +358390,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1297134,
@@ -352948,7 +358525,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1242688,
@@ -353079,7 +358659,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 767028,
@@ -353213,7 +358796,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267316,
@@ -353347,7 +358933,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 265918,
@@ -353481,7 +359070,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 694202,
@@ -353615,7 +359207,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 730747,
@@ -353749,7 +359344,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 694075,
@@ -353883,7 +359481,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257734,
@@ -354017,7 +359618,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 680195,
@@ -354151,7 +359755,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 240303,
@@ -354285,7 +359892,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 276183,
@@ -354419,7 +360029,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 254921,
@@ -354553,7 +360166,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 281196,
@@ -354687,7 +360303,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1292032,
@@ -354821,7 +360440,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257582,
@@ -354955,7 +360577,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 247961,
@@ -355086,7 +360711,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 878511,
@@ -355217,7 +360845,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 269452,
@@ -355351,7 +360982,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1264512,
@@ -355482,7 +361116,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1228849,
@@ -355618,7 +361255,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181155,
@@ -355752,7 +361392,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1266539,
@@ -355886,7 +361529,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 713546,
@@ -356019,7 +361665,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 728403,
@@ -356152,7 +361801,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 787496,
@@ -356283,7 +361935,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000102515,
@@ -356414,7 +362069,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 715061,
@@ -356548,7 +362206,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 738742,
@@ -356679,7 +362340,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244340,
@@ -356813,7 +362477,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267714,
@@ -356948,7 +362615,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257745,
@@ -357081,7 +362751,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 279277,
@@ -357212,7 +362885,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 674574,
@@ -357347,7 +363023,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 672409,
@@ -357482,7 +363161,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 690889,
@@ -357613,7 +363295,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 673634,
@@ -357748,7 +363433,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 747933,
@@ -357880,7 +363568,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "sour"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 701666,
@@ -358013,7 +363704,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 880847,
@@ -358145,7 +363839,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 712783,
@@ -358280,7 +363977,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 286845,
@@ -358414,7 +364114,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 642479,
@@ -358546,7 +364249,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 785215,
@@ -358678,7 +364384,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 784733,
@@ -358810,7 +364519,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 652318,
@@ -358942,7 +364654,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 676809,
@@ -359077,7 +364792,10 @@ const APP_DATA = {
         "crunchy",
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 742746,
@@ -359212,7 +364930,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1291095,
@@ -359344,7 +365065,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 665503,
@@ -359478,7 +365202,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 670249,
@@ -359611,7 +365338,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1226906,
@@ -359745,7 +365475,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000077605,
@@ -359879,7 +365612,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000081691,
@@ -360013,7 +365749,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000070476,
@@ -360144,7 +365883,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000099857,
@@ -360275,7 +366017,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1261401,
@@ -360406,7 +366151,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1271589,
@@ -360539,7 +366287,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1229688,
@@ -360671,7 +366422,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1231900,
@@ -360802,7 +366556,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1256390,
@@ -360933,7 +366690,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1246367,
@@ -361064,7 +366824,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1235235,
@@ -361197,7 +366960,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1244191,
@@ -361330,7 +367096,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1234158,
@@ -361461,7 +367230,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 218024,
@@ -361594,7 +367366,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 669918,
@@ -361730,7 +367505,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257375,
@@ -361861,7 +367639,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 266072,
@@ -361994,7 +367775,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660666,
@@ -362127,7 +367911,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257744,
@@ -362258,7 +368045,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 689476,
@@ -362391,7 +368181,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 255616,
@@ -362522,7 +368315,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 283721,
@@ -362658,7 +368454,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267724,
@@ -362792,7 +368591,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 218035,
@@ -362925,7 +368727,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 249600,
@@ -363058,7 +368863,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 694194,
@@ -363191,7 +368999,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 723861,
@@ -363324,7 +369135,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 244342,
@@ -363458,7 +369272,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 288324,
@@ -363590,7 +369407,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1018845,
@@ -363721,7 +369541,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 894174,
@@ -363854,7 +369677,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 733511,
@@ -363987,7 +369813,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 785214,
@@ -364118,7 +369947,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 877603,
@@ -364250,7 +370082,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 715234,
@@ -364383,7 +370218,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17465,
@@ -364514,7 +370352,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 251373,
@@ -364647,7 +370488,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1028699,
@@ -364778,7 +370622,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1288176,
@@ -364912,7 +370759,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257362,
@@ -365046,7 +370896,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267266,
@@ -365180,7 +371033,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267267,
@@ -365314,7 +371170,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 241395,
@@ -365448,7 +371307,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1299053,
@@ -365582,7 +371444,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 217745,
@@ -365716,7 +371581,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 242166,
@@ -365850,7 +371718,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 249881,
@@ -365984,7 +371855,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267276,
@@ -366117,7 +371991,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267789,
@@ -366251,7 +372128,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 284947,
@@ -366382,7 +372262,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 256108,
@@ -366513,7 +372396,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 259461,
@@ -366647,7 +372533,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 279512,
@@ -366781,7 +372670,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 284326,
@@ -366915,7 +372807,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267247,
@@ -367049,7 +372944,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 266200,
@@ -367183,7 +373081,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 249607,
@@ -367317,7 +373218,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 669921,
@@ -367451,7 +373355,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 282115,
@@ -367585,7 +373492,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 241403,
@@ -367716,7 +373626,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 251544,
@@ -367847,7 +373760,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 769158,
@@ -367981,7 +373897,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 254941,
@@ -368114,7 +374033,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267322,
@@ -368247,7 +374169,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 258277,
@@ -368380,7 +374305,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1297615,
@@ -368513,7 +374441,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 941414,
@@ -368646,7 +374577,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1305279,
@@ -368779,7 +374713,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "light"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 778926,
@@ -368912,7 +374849,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 787367,
@@ -369045,7 +374985,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 254926,
@@ -369178,7 +375121,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267721,
@@ -369311,7 +375257,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 671154,
@@ -369445,7 +375394,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 854324,
@@ -369576,7 +375528,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 761669,
@@ -369707,7 +375662,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 767288,
@@ -369838,7 +375796,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 309817,
@@ -369969,7 +375930,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 316663,
@@ -370100,7 +376064,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1237909,
@@ -370231,7 +376198,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 256112,
@@ -370362,7 +376332,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280494,
@@ -370493,7 +376466,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 287693,
@@ -370624,7 +376600,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686955,
@@ -370757,7 +376736,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 713946,
@@ -370890,7 +376872,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 771020,
@@ -371023,7 +377008,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 748386,
@@ -371154,7 +377142,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 857421,
@@ -371285,7 +377276,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 775717,
@@ -371416,7 +377410,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 259462,
@@ -371549,7 +377546,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267931,
@@ -371682,7 +377682,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 691038,
@@ -371815,7 +377818,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1238115,
@@ -371946,7 +377952,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1251678,
@@ -372079,7 +378088,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1040972,
@@ -372214,7 +378226,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1262331,
@@ -372347,7 +378362,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1263307,
@@ -372478,7 +378496,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1238859,
@@ -372609,7 +378630,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1248981,
@@ -372740,7 +378764,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000074864,
@@ -372858,9 +378885,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/quan-nhau-5-huong-thuc-an-3-to-huu",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Qu%C3%A1n%20Nh%E1%BA%ADu%205%20H%C6%B0%C6%A1ng%20-%20Th%E1%BB%A9c%20%C4%82n%20-%203%20T%E1%BB%91%20H%E1%BB%AFu",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -372871,7 +378898,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 1000070737,
@@ -373002,7 +379032,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000070641,
@@ -373134,7 +379167,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000071851,
@@ -373265,7 +379301,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000086498,
@@ -373396,7 +379435,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 17486,
@@ -373529,7 +379571,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 74519,
@@ -373662,7 +379707,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 46401,
@@ -373793,7 +379841,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1311666,
@@ -373924,7 +379975,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1246671,
@@ -374057,7 +380111,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1287865,
@@ -374188,7 +380245,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 159741,
@@ -374321,7 +380381,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 217668,
@@ -374452,7 +380515,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 254909,
@@ -374585,7 +380651,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 254929,
@@ -374718,7 +380787,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1036549,
@@ -374851,7 +380923,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1255089,
@@ -374982,7 +381057,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 269165,
@@ -375115,7 +381193,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267828,
@@ -375249,7 +381330,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267859,
@@ -375382,7 +381466,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 266204,
@@ -375515,7 +381602,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267323,
@@ -375648,7 +381738,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 255673,
@@ -375779,7 +381872,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257363,
@@ -375912,7 +382008,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 249896,
@@ -376046,7 +382145,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 691559,
@@ -376177,7 +382279,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 217665,
@@ -376310,7 +382415,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1185724,
@@ -376443,7 +382551,10 @@ const APP_DATA = {
         "drinks",
         "hot_soup",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000093906,
@@ -376574,7 +382685,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 256759,
@@ -376705,7 +382819,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 669919,
@@ -376836,7 +382953,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180146,
@@ -376967,7 +383087,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 661270,
@@ -377100,7 +383223,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1238715,
@@ -377234,7 +383360,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1287856,
@@ -377366,7 +383495,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 229820,
@@ -377500,7 +383632,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 254939,
@@ -377631,7 +383766,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660272,
@@ -377764,7 +383902,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 255587,
@@ -377897,7 +384038,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 761735,
@@ -378030,7 +384174,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660810,
@@ -378148,9 +384295,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/bon-man-ga-chi-com-ga",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%E1%BB%91n%20M%E1%BA%ABn%20-%20G%C3%A0%20Ch%E1%BB%89%20%26%20C%C6%A1m%20G%C3%A0",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -378163,7 +384310,10 @@ const APP_DATA = {
         "crunchy",
         "heavy",
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 877508,
@@ -378294,7 +384444,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 291425,
@@ -378425,7 +384578,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1278255,
@@ -378556,7 +384712,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 679487,
@@ -378689,7 +384848,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 711416,
@@ -378820,7 +384982,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660806,
@@ -378952,7 +385117,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660807,
@@ -379070,9 +385238,9 @@ const APP_DATA = {
           "best_mood": "budget"
         }
       ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/ga-chi-nhu-quynh",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=G%C3%A0%20Ch%E1%BB%89%20Nh%C6%B0%20Qu%E1%BB%B3nh",
+      "deliveryPlatform": "",
+      "deliveryUrl": "",
+      "deliverySearchUrl": "",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,
@@ -379085,7 +385253,10 @@ const APP_DATA = {
         "crunchy",
         "heavy",
         "salty"
-      ]
+      ],
+      "isShopeeFood": false,
+      "hasShopeeDelivery": false,
+      "noShopeeDelivery": true
     },
     {
       "id": 878275,
@@ -379216,7 +385387,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 767600,
@@ -379347,7 +385521,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 646412,
@@ -379478,7 +385655,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 241384,
@@ -379611,7 +385791,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 771123,
@@ -379746,7 +385929,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 241389,
@@ -379879,7 +386065,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 227922,
@@ -380010,7 +386199,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 724918,
@@ -380143,7 +386335,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 646453,
@@ -380274,7 +386469,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 679059,
@@ -380406,7 +386604,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 784004,
@@ -380537,7 +386738,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "salty"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000071197,
@@ -380668,7 +386872,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000075275,
@@ -380801,7 +387008,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000080592,
@@ -380932,7 +387142,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000093276,
@@ -381064,7 +387277,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 660353,
@@ -381197,7 +387413,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 268005,
@@ -381330,7 +387549,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 701950,
@@ -381464,7 +387686,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 700043,
@@ -381597,7 +387822,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 689302,
@@ -381730,7 +387958,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 669910,
@@ -381865,7 +388096,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 756971,
@@ -381998,7 +388232,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1182876,
@@ -382131,7 +388368,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267206,
@@ -382264,7 +388504,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1288564,
@@ -382397,7 +388640,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 259457,
@@ -382530,7 +388776,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 783585,
@@ -382663,7 +388912,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 702369,
@@ -382796,7 +389048,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 771139,
@@ -382930,7 +389185,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1293668,
@@ -383063,7 +389321,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 291793,
@@ -383196,7 +389457,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 775730,
@@ -383327,7 +389591,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 784275,
@@ -383460,7 +389727,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 878507,
@@ -383593,7 +389863,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 715224,
@@ -383726,7 +389999,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 738918,
@@ -383857,7 +390133,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 281845,
@@ -383990,7 +390269,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267209,
@@ -384121,7 +390403,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 288156,
@@ -384252,7 +390537,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 775738,
@@ -384383,7 +390671,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 775739,
@@ -384516,7 +390807,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 297688,
@@ -384647,7 +390941,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1236867,
@@ -384782,7 +391079,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1192988,
@@ -384913,7 +391213,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 665845,
@@ -385044,7 +391347,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1307228,
@@ -385179,7 +391485,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1000091600,
@@ -385310,7 +391619,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1288890,
@@ -385445,7 +391757,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1191126,
@@ -385580,7 +391895,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1232317,
@@ -385715,7 +392033,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267312,
@@ -385850,7 +392171,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267274,
@@ -385982,7 +392306,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 258289,
@@ -386117,7 +392444,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 713760,
@@ -386252,7 +392582,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 715240,
@@ -386387,7 +392720,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 293969,
@@ -386519,7 +392855,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 686814,
@@ -386654,7 +392993,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 675294,
@@ -386789,7 +393131,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 771116,
@@ -386924,7 +393269,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 879514,
@@ -387059,7 +393407,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 717577,
@@ -387194,7 +393545,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 689299,
@@ -387329,7 +393683,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 856148,
@@ -387461,7 +393818,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 266474,
@@ -387596,7 +393956,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 217758,
@@ -387728,7 +394091,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 689310,
@@ -387863,7 +394229,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 713559,
@@ -387998,7 +394367,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 694177,
@@ -388131,7 +394503,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1180811,
@@ -388264,7 +394639,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 713551,
@@ -388397,7 +394775,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 255757,
@@ -388530,7 +394911,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 217683,
@@ -388663,7 +395047,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 713751,
@@ -388798,7 +395185,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 737730,
@@ -388931,7 +395321,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 735106,
@@ -389064,7 +395457,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 284867,
@@ -389196,7 +395592,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 715496,
@@ -389329,7 +395728,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267792,
@@ -389462,7 +395864,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 314584,
@@ -389595,7 +396000,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 241411,
@@ -389730,7 +396138,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 735657,
@@ -389863,7 +396274,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 875860,
@@ -389996,7 +396410,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 890651,
@@ -390129,7 +396546,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 255607,
@@ -390264,7 +396684,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 676272,
@@ -390397,7 +396820,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 241415,
@@ -390532,7 +396958,10 @@ const APP_DATA = {
       "attributes": [
         "crunchy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1049518,
@@ -390663,7 +397092,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 750640,
@@ -390798,7 +397230,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 170533,
@@ -390931,7 +397366,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 779879,
@@ -391067,7 +397505,10 @@ const APP_DATA = {
         "heavy",
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 681549,
@@ -391199,7 +397640,10 @@ const APP_DATA = {
       "attributes": [
         "heavy",
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 257391,
@@ -391330,7 +397774,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 217672,
@@ -391461,7 +397908,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "heavy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267717,
@@ -391592,7 +398042,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 241402,
@@ -391723,7 +398176,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1305883,
@@ -391854,7 +398310,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 889621,
@@ -391985,7 +398444,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1312487,
@@ -392116,7 +398578,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1266882,
@@ -392247,7 +398712,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 774703,
@@ -392380,7 +398848,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 315740,
@@ -392511,7 +398982,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 788646,
@@ -392642,7 +399116,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 784705,
@@ -392773,7 +399250,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 231196,
@@ -392904,7 +399384,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 267331,
@@ -393038,7 +399521,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1181828,
@@ -393169,7 +399655,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 704653,
@@ -393300,7 +399789,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 281849,
@@ -393433,7 +399925,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "hot_soup"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280836,
@@ -393564,7 +400059,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "drinks"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 280504,
@@ -393698,7 +400196,10 @@ const APP_DATA = {
       "attributes": [
         "drinks",
         "sweet"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 258719,
@@ -393832,7 +400333,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 779508,
@@ -393966,7 +400470,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1296096,
@@ -394099,7 +400606,10 @@ const APP_DATA = {
         "drinks",
         "salty",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1295849,
@@ -394231,7 +400741,10 @@ const APP_DATA = {
       "attributes": [
         "hot_soup",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 276051,
@@ -394367,7 +400880,10 @@ const APP_DATA = {
         "hot_soup",
         "salty",
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 233392,
@@ -394498,7 +401014,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "spicy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 285042,
@@ -394629,7 +401148,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     },
     {
       "id": 1318556,
@@ -394760,7 +401282,10 @@ const APP_DATA = {
       "priceMax": 65000,
       "attributes": [
         "crunchy"
-      ]
+      ],
+      "isShopeeFood": true,
+      "hasShopeeDelivery": true,
+      "noShopeeDelivery": false
     }
   ]
 };

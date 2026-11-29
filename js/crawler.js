@@ -339,12 +339,25 @@ class CrawlerManager {
       if (!checkQuality(food)) {
         return;
       }
-      const exists = currentFoods.some(f => f.id === food.id || (f.name === food.name && f.cityId === food.cityId));
-      if (!exists) {
+      const existing = currentFoods.find(f => f.id === food.id || (f.name === food.name && f.cityId === food.cityId));
+      if (!existing) {
         if (food.latitude === undefined && food.lat !== undefined) food.latitude = Number(food.lat);
         if (food.longitude === undefined && food.lng !== undefined) food.longitude = Number(food.lng);
         currentFoods.push(food);
         addedCount++;
+      } else {
+        // GIỮ LẠI & HỢP NHẤT THÔNG TIN SHOPEEFOOD KHI GẶP BẢN GHI TRÙNG (Yêu cầu 1 & 2)
+        if (!existing.isShopeeFood && (food.isShopeeFood || food.source === 'ShopeeFood' || food.deliveryPlatform === 'ShopeeFood')) {
+          existing.isShopeeFood = true;
+          existing.hasShopeeDelivery = true;
+        }
+        if (!existing.deliveryUrl && food.deliveryUrl) existing.deliveryUrl = food.deliveryUrl;
+        if (!existing.deliverySearchUrl && food.deliverySearchUrl) existing.deliverySearchUrl = food.deliverySearchUrl;
+        if ((!existing.menu || existing.menu.length === 0) && food.menu && food.menu.length > 0) existing.menu = food.menu;
+        if (food.storeId && !existing.storeId) existing.storeId = food.storeId;
+        if (food.shopeeId && !existing.shopeeId) existing.shopeeId = food.shopeeId;
+        if (food.deliveryPromo && !existing.deliveryPromo) existing.deliveryPromo = food.deliveryPromo;
+        if (food.deliveryTime && !existing.deliveryTime) existing.deliveryTime = food.deliveryTime;
       }
     });
 
@@ -711,8 +724,9 @@ class CrawlerManager {
           { name: `Phần đặc biệt ${parsedRest}`, price: d.price.split(' - ')[1] || "95.000đ", highlight: false },
           { name: "Trà đá / Nước suối", price: "10.000đ", highlight: false }
         ],
-        deliveryPlatform: "Tại chỗ & Mang về",
-        hasShopeeDelivery: false,
+        deliveryPlatform: "ShopeeFood",
+        isShopeeFood: true,
+        hasShopeeDelivery: true,
         deliverySearchUrl: `https://shopeefood.vn/${citySlug}`,
       });
     });

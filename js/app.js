@@ -879,6 +879,48 @@ function prepareFoodForFastIndex(food) {
     food.isLocationUnverified = false;
   }
 
+  // Chuẩn hóa cờ & liên kết ShopeeFood (Yêu cầu 2: Chuẩn hóa cờ isShopeeFood & link)
+  const restNameStr = String(food.restaurant || food.name || '').toLowerCase();
+  const fullVenueText = `${restNameStr} ${String(food.address || '').toLowerCase()} ${String(food.category || '').toLowerCase()}`;
+  const isVerifiedBrand = typeof VERIFIED_SHOPEE_BRANDS !== 'undefined'
+    ? VERIFIED_SHOPEE_BRANDS.some(b => fullVenueText.includes(b))
+    : false;
+  const isNonVenue = typeof NON_SHOPEE_VENUE_PATTERNS !== 'undefined'
+    ? (!isVerifiedBrand && NON_SHOPEE_VENUE_PATTERNS.some(pat => pat.test(fullVenueText)))
+    : false;
+
+  if (food.noShopeeDelivery === true || isNonVenue) {
+    food.isShopeeFood = false;
+    food.hasShopeeDelivery = false;
+    food.noShopeeDelivery = true;
+  } else if (
+    food.isShopeeFood === true ||
+    food.hasShopeeDelivery === true ||
+    food.source === 'ShopeeFood' ||
+    food.deliveryPlatform === 'ShopeeFood' ||
+    (typeof food.deliveryUrl === 'string' && food.deliveryUrl.includes('shopeefood.vn')) ||
+    (Array.isArray(food.tags) && food.tags.some(t => /shopee/i.test(t))) ||
+    isVerifiedBrand
+  ) {
+    food.isShopeeFood = true;
+    food.hasShopeeDelivery = true;
+    food.deliveryPlatform = 'ShopeeFood';
+    food.noShopeeDelivery = false;
+
+    const cleanName = typeof cleanRestaurantNameForMaps === 'function'
+      ? cleanRestaurantNameForMaps(food.restaurant || food.name || '')
+      : (food.restaurant || food.name || '');
+
+    const searchFallback = `https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=${encodeURIComponent(cleanName)}`;
+
+    if (!food.deliveryUrl || !food.deliveryUrl.startsWith('http')) {
+      food.deliveryUrl = searchFallback;
+    }
+    if (!food.deliverySearchUrl || !food.deliverySearchUrl.startsWith('http')) {
+      food.deliverySearchUrl = searchFallback;
+    }
+  }
+
   const name = String(food.name || '');
   const rest = String(food.restaurant || '');
   const cat = String(food.category || '');
@@ -1452,7 +1494,7 @@ class FoodApp {
             </button>
 
             <!-- [🛵 ShopeeFood] nút cam nổi bật full-width còn lại -->
-            ${(window.hasShopeeDelivery ? window.hasShopeeDelivery(food) : (food.hasShopeeDelivery === true)) ? (
+            ${(window.hasShopeeDelivery ? window.hasShopeeDelivery(food) : (food.isShopeeFood || food.hasShopeeDelivery === true)) ? (
               status.isOpen ? `
               <button onclick="window.app.openShopeeFoodDelivery(${food.id})"
                 class="flex-1 h-8 px-2 rounded-xl bg-gradient-to-r from-orange-500 to-[#EE4D2D] hover:from-orange-600 hover:to-[#D73211] text-white font-extrabold text-[11px] flex items-center justify-center gap-1.5 transition shadow-2xs active:scale-95 cursor-pointer whitespace-nowrap"
@@ -1484,7 +1526,7 @@ class FoodApp {
               <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
             </button>
 
-            ${(window.hasShopeeDelivery ? window.hasShopeeDelivery(food) : (food.hasShopeeDelivery === true)) ? (
+            ${(window.hasShopeeDelivery ? window.hasShopeeDelivery(food) : (food.isShopeeFood || food.hasShopeeDelivery === true)) ? (
               status.isOpen ? `
               <button onclick="window.app.openShopeeFoodDelivery(${food.id})"
                 class="flex-1 h-8 px-2 rounded-xl bg-gradient-to-r from-orange-500 to-[#EE4D2D] hover:from-orange-600 hover:to-[#D73211] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition shadow-sm active:scale-95 cursor-pointer whitespace-nowrap"
@@ -2674,7 +2716,7 @@ class FoodApp {
     }).length;
 
     const shopeeCount = validFoods.filter(f => {
-      return window.hasShopeeDelivery ? window.hasShopeeDelivery(f) : (f.hasShopeeDelivery === true);
+      return window.hasShopeeDelivery ? window.hasShopeeDelivery(f) : (f.isShopeeFood || f.hasShopeeDelivery === true);
     }).length;
 
     const highRatingCount = validFoods.filter(f => (f.rating || 0) >= 4.5).length;
@@ -3367,7 +3409,7 @@ class FoodApp {
 
       // 4. ShopeeFood
       if (filterState.shopeeOnly) {
-        const hasShopee = window.hasShopeeDelivery ? window.hasShopeeDelivery(food) : (food.hasShopeeDelivery === true);
+        const hasShopee = window.hasShopeeDelivery ? window.hasShopeeDelivery(food) : (food.isShopeeFood || food.hasShopeeDelivery === true);
         if (!hasShopee) return false;
       }
 
@@ -3615,7 +3657,7 @@ class FoodApp {
 
       // 3. Có trên ShopeeFood (Boolean check siêu rẻ)
       if (this.moodFilter?.shopeeOnly) {
-        const hasShopee = window.hasShopeeDelivery ? window.hasShopeeDelivery(food) : (food.hasShopeeDelivery === true);
+        const hasShopee = window.hasShopeeDelivery ? window.hasShopeeDelivery(food) : (food.isShopeeFood || food.hasShopeeDelivery === true);
         if (!hasShopee) return false;
       }
 
@@ -4832,7 +4874,7 @@ class FoodApp {
         `}
 
         <!-- ShopeeFood Delivery Section hoặc Thưởng thức tại quán -->
-        ${(window.hasShopeeDelivery ? window.hasShopeeDelivery(food) : (food.hasShopeeDelivery === true)) ? `
+        ${(window.hasShopeeDelivery ? window.hasShopeeDelivery(food) : (food.isShopeeFood || food.hasShopeeDelivery === true)) ? `
         <div class="bg-gradient-to-br from-orange-50 via-amber-50 to-orange-100/70 border border-orange-200/90 rounded-2xl p-4 shadow-sm">
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center gap-2">
@@ -5526,10 +5568,10 @@ class FoodApp {
   }
 
   openShopeeFoodDelivery(foodId) {
-    const food = APP_DATA.foods.find(f => f.id === foodId);
+    const food = (APP_DATA.foods || []).find(f => f.id === foodId);
     if (!food) return;
 
-    const hasShopee = window.hasShopeeDelivery ? window.hasShopeeDelivery(food) : (food.hasShopeeDelivery === true);
+    const hasShopee = window.hasShopeeDelivery ? window.hasShopeeDelivery(food) : (food.isShopeeFood || food.hasShopeeDelivery === true);
     if (!hasShopee) {
       this.showToast(`📍 Quán ${food.restaurant} phục vụ trực tiếp tại chỗ, không có trên ShopeeFood!`);
       this.openMapWithFood(foodId);
@@ -5542,11 +5584,18 @@ class FoodApp {
       window.authManager.trackStat('shopeeOrders', 1);
     }
 
+    const cleanName = typeof cleanRestaurantNameForMaps === 'function'
+      ? cleanRestaurantNameForMaps(food.restaurant || food.name || '')
+      : (food.restaurant || food.name || '');
+    const searchFallback = `https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=${encodeURIComponent(cleanName)}`;
+
     const deliveryUrl = (food.deliveryUrl && food.deliveryUrl.startsWith('http') && !food.deliveryUrl.includes('danh-sach-dia-diem'))
       ? food.deliveryUrl
-      : ((food.deliverySearchUrl && !food.deliverySearchUrl.includes('danh-sach-dia-diem'))
-          ? food.deliverySearchUrl
-          : 'https://shopeefood.vn/binh-dinh');
+      : (food.deliveryUrl && food.deliveryUrl.startsWith('http')
+          ? food.deliveryUrl
+          : (food.deliverySearchUrl && food.deliverySearchUrl.startsWith('http')
+              ? food.deliverySearchUrl
+              : searchFallback));
 
     const modal = document.getElementById('delivery-modal');
     const content = document.getElementById('delivery-modal-content');

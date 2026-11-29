@@ -377,6 +377,15 @@ def main():
         key = (norm_str(name), norm_str(addr))
 
         if fid in seen_ids or key in seen_names_addrs:
+            # Hợp nhất giữ lại thông tin ShopeeFood cho bản ghi đã tồn tại (Yêu cầu 1 & 2)
+            for existing in final_foods:
+                if existing.get('id') == fid or (norm_str(existing.get('restaurant') or existing.get('name')) == norm_str(name) and norm_str(existing.get('address')) == norm_str(addr)):
+                    existing['isShopeeFood'] = True
+                    existing['hasShopeeDelivery'] = True
+                    existing['deliveryPlatform'] = 'ShopeeFood'
+                    if not existing.get('deliveryUrl'):
+                        existing['deliveryUrl'] = item.get('DeliveryUrl') or f"https://shopeefood.vn/binh-dinh/{fid}"
+                    break
             continue
 
         lat = item.get('Latitude')
@@ -466,6 +475,9 @@ def main():
             'description': f"Quán {name} tại {addr}, phục vụ giao hàng nhanh ShopeeFood Quy Nhơn.",
             'recommendReason': 'Quán được cộng đồng ẩm thực Quy Nhơn yêu thích trên ShopeeFood.',
             'deliveryPlatform': 'ShopeeFood',
+            'isShopeeFood': True,
+            'hasShopeeDelivery': True,
+            'noShopeeDelivery': False,
             'deliveryUrl': delivery_url,
             'deliverySearchUrl': f"https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q={urllib.parse.quote(name)}",
             'deliveryTime': '15-25 phút',
@@ -491,6 +503,15 @@ def main():
         key = (rest, addr)
 
         if fid in seen_ids or key in seen_names_addrs:
+            # Hợp nhất giữ lại thông tin ShopeeFood cho bản ghi đã tồn tại (Yêu cầu 1 & 2)
+            for existing in final_foods:
+                if existing.get('id') == fid or (norm_str(existing.get('restaurant') or existing.get('name')) == norm_str(name) and norm_str(existing.get('address')) == norm_str(addr)):
+                    existing['isShopeeFood'] = True
+                    existing['hasShopeeDelivery'] = True
+                    existing['deliveryPlatform'] = 'ShopeeFood'
+                    if not existing.get('deliveryUrl'):
+                        existing['deliveryUrl'] = item.get('DeliveryUrl') or f"https://shopeefood.vn/binh-dinh/{fid}"
+                    break
             continue
 
         lat = f.get('lat') or f.get('latitude') or 0
