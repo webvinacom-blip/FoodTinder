@@ -482,6 +482,361 @@ if (typeof window !== 'undefined') {
   window.getUserLocationAndWeather = getUserLocationAndWeather;
 }
 
+// ==========================================================
+// MOOD SCORING RULES & DIVERSIFICATION ENGINE (v3.6.1)
+// Thuật toán: Khớp nhóm món cốt lõi + Phạt món lệch nhóm + Đa dạng hóa nguồn món
+// ==========================================================
+const MOOD_SCORING_RULES = {
+  snack: {
+    label: 'Thèm ăn vặt',
+    includeKeywords: [
+      'bánh tráng trộn', 'bánh tráng nướng', 'bánh tráng', 'cá viên chiên', 'cá viên',
+      'khoai tây chiên', 'khoai lang lắc', 'xiên que', 'xiên nướng', 'xúc xích',
+      'nem nướng', 'gỏi cuốn', 'há cảo', 'bánh mì', 'bánh ngọt', 'bánh su kem',
+      'bánh flan', 'chè', 'kem', 'sữa chua', 'đồ ăn vặt', 'ăn vặt', 'chân gà',
+      'bánh bèo', 'bánh khọt', 'bánh căn', 'tàu hũ', 'bò bía', 'da heo', 'trứng cút',
+      'trà sữa', 'nước ép', 'sinh tố', 'bánh su', 'tiramisu', 'croissant'
+    ],
+    penaltyKeywords: [
+      'bún thịt nướng', 'bánh xèo', 'bún bò', 'bún riêu', 'bún cá', 'bún chả', 'bún sứa',
+      'cơm tấm', 'cơm gà', 'cơm niêu', 'cơm sườn', 'cơm bình dân', 'cơm chiên', 'cơm văn phòng',
+      'phở', 'hủ tiếu', 'mì quảng', 'bánh cuốn', 'cháo lòng', 'bò né', 'bít tết', 'lẩu',
+      'nhà hàng', 'restaurant', 'gà chỉ', 'gà ta', 'cháo ếch', 'quán nhậu', 'hải sản tươi sống'
+    ],
+    preferredCategories: ['snack', 'streetfood', 'fastfood', 'boba', 'dessert', 'bakery'],
+    penaltyCategories: ['rice', 'noodles', 'hotpot', 'seafood'],
+    clusters: {
+      street_savory: ['bánh tráng', 'nem', 'xiên', 'cá viên', 'há cảo', 'gỏi cuốn', 'chân gà', 'bánh bèo', 'bánh căn', 'khoai tây', 'bánh mì'],
+      sweet_dessert: ['chè', 'kem', 'bánh ngọt', 'flan', 'tàu hũ', 'sữa chua', 'bánh su', 'croissant', 'tiramisu'],
+      drinks: ['trà sữa', 'nước ép', 'sinh tố', 'cà phê', 'trà đào']
+    }
+  },
+  craving: {
+    label: 'Thèm ăn ngon',
+    includeKeywords: [
+      'cơm gà xối mỡ', 'cơm gà', 'cơm tấm', 'bún thịt nướng', 'bánh xèo', 'bò né',
+      'bún riêu', 'lẩu', 'nướng', 'gà rán', 'trà sữa', 'chè', 'nem nướng', 'đặc sản', 'bún cá'
+    ],
+    penaltyKeywords: [],
+    preferredCategories: ['rice', 'noodle', 'hotpot', 'bbq', 'streetfood'],
+    penaltyCategories: [],
+    clusters: {
+      rice_dish: ['cơm gà', 'cơm tấm', 'cơm niêu', 'cơm'],
+      noodle_dish: ['bún thịt nướng', 'bún riêu', 'bánh xèo', 'bún cá', 'phở', 'mì quảng', 'bánh canh'],
+      hotpot_bbq: ['lẩu', 'nướng', 'bò né', 'bbq', 'gà rán'],
+      sweet_snack: ['chè', 'kem', 'trà sữa', 'đặc sản']
+    }
+  },
+  seafood: {
+    label: 'Hải sản',
+    includeKeywords: [
+      'hải sản', 'tôm', 'cua', 'ghẹ', 'mực', 'bạch tuộc', 'ốc', 'hàu', 'sò',
+      'nghêu', 'bánh xèo mực', 'bánh xèo tôm nhảy', 'lẩu hải sản', 'cơm hải sản',
+      'mì hải sản', 'cá mú', 'sò huyết', 'nghêu hấp', 'tôm hùm', 'nhum biển'
+    ],
+    penaltyKeywords: [
+      'bún bò', 'bún thịt nướng', 'cơm gà', 'cơm tấm', 'phở', 'bánh mì', 'trà sữa', 'cà phê'
+    ],
+    preferredCategories: ['seafood'],
+    penaltyCategories: ['boba', 'cafe', 'vegetarian'],
+    strictCheck: true,
+    clusters: {
+      crustacean: ['cua', 'ghẹ', 'tôm', 'tôm hùm', 'tôm tích', 'tôm tít', 'tôm nhảy'],
+      mollusk: ['ốc', 'nghêu', 'sò', 'hàu', 'mực', 'bạch tuộc', 'nhum'],
+      fish_hotpot: ['cá mú', 'cá tà ma', 'lẩu hải sản', 'bánh xèo mực']
+    }
+  },
+  hangout: {
+    label: 'Lai rai',
+    includeKeywords: [
+      'chân gà sả tắc', 'chân gà nướng', 'chân gà', 'khô gà', 'khô bò', 'nem chua',
+      'chả ram', 'ốc', 'nghêu hấp', 'mực nướng', 'cánh gà chiên mắm', 'đồ nhắm',
+      'xiên nướng', 'quán nhậu', 'mồi bén', 'bbq', 'bia', 'lai rai'
+    ],
+    penaltyKeywords: ['trà sữa', 'bánh kem', 'bánh ngọt', 'chè', 'sữa chua'],
+    preferredCategories: ['bbq', 'seafood', 'snack', 'streetfood'],
+    penaltyCategories: ['dessert', 'bakery'],
+    clusters: {
+      grilled_bbq: ['nướng', 'bbq', 'chân gà', 'cánh gà', 'xiên'],
+      seafood_snack: ['ốc', 'nghêu', 'mực nướng', 'mực xào'],
+      cold_cuts_beer: ['nem chua', 'chả ram', 'khô bò', 'khô gà', 'mồi', 'bia', 'nhậu']
+    }
+  },
+  sweet: {
+    label: 'Thèm ngọt',
+    includeKeywords: [
+      'bánh ngọt', 'tiệm bánh', 'bánh kem', 'bánh su kem', 'bánh flan', 'tiramisu',
+      'croissant', 'chè', 'kem', 'kem xôi', 'gelato', 'sữa chua', 'tàu hũ',
+      'trà sữa', 'trân châu đường đen', 'socola', 'waffle', 'crepe', 'bingsu', 'pudding'
+    ],
+    penaltyKeywords: [
+      'bún', 'phở', 'cơm', 'bánh xèo', 'hải sản', 'lẩu', 'bò né', 'chả ram', 'ốc', 'gà rán'
+    ],
+    preferredCategories: ['dessert', 'bakery', 'boba', 'cafe'],
+    penaltyCategories: ['rice', 'seafood', 'hotpot', 'bbq'],
+    strictCheck: true,
+    clusters: {
+      cakes: ['bánh ngọt', 'bánh kem', 'tiệm bánh', 'bánh su', 'tiramisu', 'croissant'],
+      ice_cream_che: ['chè', 'kem', 'kem xôi', 'gelato', 'bingsu', 'flan', 'tàu hũ', 'sữa chua'],
+      boba_drinks: ['trà sữa', 'trân châu', 'socola', 'pudding']
+    }
+  },
+  refreshing: {
+    label: 'Giải nhiệt',
+    includeKeywords: [
+      'trà trái cây', 'trà đào', 'trà vải', 'trà tắc', 'nước ép', 'sinh tố',
+      'nước dừa', 'rau má', 'sâm bí đao', 'nha đam', 'chè', 'kem', 'sữa chua',
+      'tào phớ', 'đá xay', 'tàu hũ', 'thanh mát', 'giải nhiệt'
+    ],
+    penaltyKeywords: [
+      'lẩu', 'nướng', 'bánh xèo', 'chiên rán', 'gà rán', 'bò né', 'cay'
+    ],
+    preferredCategories: ['boba', 'cafe', 'dessert'],
+    penaltyCategories: ['hotpot', 'bbq'],
+    clusters: {
+      fruit_tea: ['trà trái cây', 'trà đào', 'trà dâu', 'trà tắc', 'trà vải'],
+      juice_smoothie: ['nước ép', 'sinh tố', 'nước dừa', 'rau má', 'sâm bí đao', 'nha đam'],
+      cold_dessert: ['chè', 'kem', 'sữa chua', 'tào phớ', 'đá xay', 'tàu hũ']
+    }
+  },
+  stress: {
+    label: 'Xả stress',
+    includeKeywords: [
+      'gà rán', 'đồ chiên', 'xiên que', 'mì cay', 'tokbokki', 'bánh tráng trộn',
+      'bún đậu', 'trà sữa', 'trà trái cây', 'kem', 'bánh ngọt', 'đá xay', 'chân gà cay', 'sa tế'
+    ],
+    penaltyKeywords: ['cháo', 'cơm chay'],
+    preferredCategories: ['fastfood', 'snack', 'streetfood', 'boba'],
+    penaltyCategories: [],
+    clusters: {
+      fried_crunchy: ['gà rán', 'khoai tây', 'xiên que', 'bánh tráng trộn', 'đồ chiên'],
+      spicy_hot: ['mì cay', 'tokbokki', 'sa tế', 'sốt thái', 'bún đậu', 'chân gà'],
+      sweet_comfort: ['trà sữa', 'trà trái cây', 'kem', 'bánh ngọt', 'đá xay']
+    }
+  },
+  comfort: {
+    label: 'Cần vỗ về',
+    includeKeywords: [
+      'cháo', 'súp', 'phở', 'bún nóng', 'mì nóng', 'bánh canh', 'bánh mì trứng',
+      'ốp la', 'sữa nóng', 'ca cao nóng', 'bánh ngọt', 'bánh flan', 'chè ấm', 'bún bò', 'hủ tiếu'
+    ],
+    penaltyKeywords: ['đồ lạnh', 'đá xay', 'bia', 'nhậu'],
+    preferredCategories: ['noodle', 'rice', 'bakery', 'dessert'],
+    penaltyCategories: ['bbq'],
+    clusters: {
+      hot_soup: ['phở', 'bún nóng', 'bánh canh', 'hủ tiếu', 'bún bò', 'mì'],
+      porridge_soup: ['cháo', 'súp', 'cháo lòng', 'bánh mì trứng'],
+      warm_sweet: ['sữa nóng', 'ca cao nóng', 'bánh ngọt', 'bánh flan', 'chè ấm']
+    }
+  },
+  zen: {
+    label: 'Thanh tịnh',
+    includeKeywords: [
+      'đồ chay', 'món chay', 'cơm chay', 'bún chay', 'mì chay', 'gỏi cuốn chay',
+      'gỏi cuốn', 'salad', 'rau luộc', 'trà thảo mộc', 'nước ép', 'sữa hạt', 'đậu nành', 'nấm'
+    ],
+    penaltyKeywords: [
+      'thịt', 'cá', 'tôm', 'cua', 'mực', 'gà', 'bò', 'heo', 'hải sản', 'ốc', 'bún bò', 'cơm gà'
+    ],
+    preferredCategories: ['vegetarian'],
+    penaltyCategories: ['seafood', 'bbq', 'hotpot'],
+    strictCheck: true,
+    clusters: {
+      rice_noodle_veg: ['cơm chay', 'bún chay', 'mì chay', 'chay'],
+      rolls_salad: ['gỏi cuốn', 'salad', 'rau luộc', 'nấm'],
+      herbal_drinks: ['trà thảo mộc', 'sữa hạt', 'đậu nành', 'nước ép']
+    }
+  },
+  budget: {
+    label: 'Viêm túi',
+    includeKeywords: [
+      'xôi', 'bánh mì', 'bún', 'bánh canh', 'ăn vặt', 'bánh tráng', 'chè',
+      'tào phớ', 'trà tắc', 'trà đá', 'bình dân'
+    ],
+    penaltyKeywords: ['tôm hùm', 'cua huỳnh đế', 'buffet', 'steak', 'bò bít tết', 'sushi'],
+    preferredCategories: ['streetfood', 'snack'],
+    penaltyCategories: [],
+    maxPrice: 45000,
+    clusters: {
+      fast_breakfast: ['xôi', 'bánh mì', 'bánh bao'],
+      budget_noodles: ['bún', 'bánh canh', 'hủ tiếu'],
+      street_snacks: ['bánh tráng', 'ăn vặt', 'chè', 'tào phớ', 'trà tắc']
+    }
+  },
+  celebrate: {
+    label: 'Tự thưởng',
+    includeKeywords: [
+      'lẩu', 'nướng', 'hải sản', 'bò né', 'bít tết', 'steak', 'sushi',
+      'bánh ngọt', 'tiramisu', 'kem', 'trà sữa', 'buffet', 'tôm hùm', 'cua huỳnh đế'
+    ],
+    penaltyKeywords: ['bánh mì bình dân', 'trà đá'],
+    preferredCategories: ['seafood', 'bbq', 'hotpot', 'bakery'],
+    penaltyCategories: [],
+    minPrice: 50000,
+    clusters: {
+      premium_hotpot_bbq: ['lẩu', 'nướng', 'buffet'],
+      premium_meat_seafood: ['hải sản', 'bò né', 'bít tết', 'steak', 'sushi', 'tôm hùm'],
+      fancy_cafe_dessert: ['bánh ngọt', 'tiramisu', 'kem', 'trà sữa']
+    }
+  },
+  date: {
+    label: 'Hẹn hò',
+    includeKeywords: [
+      'quán cafe', 'tiệm bánh', 'trà trái cây', 'sinh tố', 'lẩu', 'nướng',
+      'đồ hàn', 'đồ nhật', 'pizza', 'mì ý', 'pasta', 'bít tết', 'steak', 'sushi', 'rooftop', 'view biển'
+    ],
+    penaltyKeywords: ['quán cơm bình dân', 'vỉa hè xô bồ'],
+    preferredCategories: ['cafe', 'bakery', 'dessert', 'bbq', 'hotpot'],
+    penaltyCategories: [],
+    clusters: {
+      chill_cafe_tea: ['cafe', 'tiệm bánh', 'trà trái cây', 'sinh tố', 'rooftop'],
+      romantic_dinner: ['lẩu', 'nướng', 'đồ hàn', 'đồ nhật', 'pizza', 'mì ý', 'steak', 'sushi'],
+      street_vibes: ['view biển', 'bờ kè']
+    }
+  }
+};
+
+/**
+ * Đánh giá điểm quán theo công thức chuẩn hóa:
+ * Score(Q, M) = w1 * MatchMón + w2 * MatchTênQuán + w3 * HợpGu - w4 * PhạtLệchNhóm
+ */
+function evaluateMoodScore(food, moodId) {
+  if (!food || !moodId) return { finalScore: 0, isValid: true, dishMatches: 0, penalty: 0 };
+  const rule = MOOD_SCORING_RULES[moodId];
+  if (!rule) {
+    const hasTag = Array.isArray(food.moodIds) ? food.moodIds.includes(moodId) : true;
+    return { finalScore: hasTag ? 100 : 50, isValid: hasTag, dishMatches: 0, penalty: 0 };
+  }
+
+  const name = (food.name || '').toLowerCase();
+  const rest = (food.restaurant || '').toLowerCase();
+  const cat = (food.category || '').toLowerCase();
+  const desc = (food.desc || '').toLowerCase();
+  const tags = Array.isArray(food.tags) ? food.tags.map(t => String(t).toLowerCase()) : [];
+  const textCore = `${name} ${rest} ${cat} ${desc} ${tags.join(' ')}`;
+
+  // 1. Match Món (Cấp độ món ăn chi tiết trong food.menu) - Trọng số cao nhất
+  let dishMatchCount = 0;
+  let dishScoreSum = 0;
+  const menuItems = Array.isArray(food.menu) ? food.menu : [];
+
+  menuItems.forEach(item => {
+    const itemName = (item.name || '').toLowerCase();
+    const itemDesc = (item.description || '').toLowerCase();
+    const itemSec = (item.section || '').toLowerCase();
+    const itemText = `${itemName} ${itemDesc} ${itemSec}`;
+
+    const hasInc = rule.includeKeywords.some(kw => itemText.includes(kw));
+    if (hasInc) {
+      dishMatchCount++;
+      const itemScore = (item.moodScores && typeof item.moodScores[moodId] === 'number')
+        ? item.moodScores[moodId]
+        : 80;
+      dishScoreSum += itemScore;
+    }
+  });
+
+  // w1 * MatchMón
+  let matchMonScore = 0;
+  if (dishMatchCount > 0) {
+    matchMonScore = Math.min(220, 60 + dishMatchCount * 30 + Math.round(dishScoreSum / dishMatchCount * 0.8));
+  } else {
+    const nameHasInc = rule.includeKeywords.some(kw => name.includes(kw) || desc.includes(kw));
+    if (nameHasInc) {
+      matchMonScore = 90;
+    }
+  }
+
+  // w2 * MatchTênQuán & Tags & Danh mục
+  let matchTenQuanScore = 0;
+  if (rule.includeKeywords.some(kw => rest.includes(kw))) matchTenQuanScore += 40;
+  if (rule.preferredCategories.includes(cat)) matchTenQuanScore += 35;
+  if (tags.some(t => rule.includeKeywords.some(kw => t.includes(kw)))) matchTenQuanScore += 25;
+  if (Array.isArray(food.moodIds) && food.moodIds.includes(moodId)) matchTenQuanScore += 30;
+
+  // w3 * HợpGu (Rating & review)
+  const hopGuScore = Math.round((food.rating || 4.5) * 8 + Math.min(20, (food.reviewCount || 10) / 5));
+
+  // w4 * PhạtLệchNhóm
+  let penaltyScore = 0;
+  const hasPenaltyKw = rule.penaltyKeywords.some(kw => name.includes(kw) || rest.includes(kw));
+  const hasPenaltyCat = rule.penaltyCategories.includes(cat);
+
+  if (hasPenaltyKw || hasPenaltyCat) {
+    if (dishMatchCount >= 2) {
+      penaltyScore += 40;
+    } else if (dishMatchCount === 1) {
+      penaltyScore += 80;
+    } else {
+      penaltyScore += 180;
+    }
+  }
+
+  // Tiêu chí đặc thù theo từng tâm trạng
+  if (moodId === 'snack') {
+    const isHeavyShop = /gà chỉ|gà ta|gà nướng|cháo ếch|cháo lòng|bún bò|bún cá|bún riêu|bún sứa|bún chả|bún thịt nướng|bánh xèo|cơm gà|cơm tấm|cơm niêu|cơm sườn|phở|hủ tiếu|mì quảng|bò né|bít tết|lẩu|nhà hàng|quán nhậu|hải sản tươi sống/.test(name) ||
+      /nhà hàng|quán nhậu|gà chỉ|cơm niêu|bánh xèo/.test(rest);
+    if (isHeavyShop) {
+      penaltyScore += 260;
+    }
+  }
+  if (moodId === 'sweet') {
+    const isSavoryMeal = /cơm gà|cơm tấm|cơm niêu|cơm sườn|bún bò|bún cá|bún sứa|bún riêu|bún chả|bún đậu|phở|bánh canh|hủ tiếu|mì quảng|bánh xèo|chả ram|lẩu |lẩu hải sản|hải sản tươi sống|mực lá|bò né|gà chỉ|ốc luộc|bò nướng|gà nướng|thịt nướng/.test(name);
+    if (isSavoryMeal && dishMatchCount === 0) penaltyScore += 300;
+  }
+  if (moodId === 'zen') {
+    const isMeat = /thịt|cá|bò|gà|heo|tôm|cua|mực|hải sản|ốc|sườn|bún bò|cơm gà/.test(name);
+    const isExplicitChay = cat === 'vegetarian' || textCore.includes('chay');
+    if (isMeat && !isExplicitChay) penaltyScore += 300;
+    if (!isExplicitChay && dishMatchCount === 0) penaltyScore += 250;
+  }
+  if (moodId === 'seafood') {
+    const isExcluded = /bánh xèo|bánh tráng|mì quảng|bánh canh|bún bò|bún chả cá|bún cá|bún riêu|phở|bánh mì|hủ tiếu|xôi|chè|trà sữa|cà phê/.test(name);
+    const isDirectSeafood = cat === 'seafood' || /hải sản|quán ốc|ốc biển|ghẹ|cua|tôm hùm|mực lá|sò huyết|hàu|bào ngư|lẩu hải sản/.test(textCore);
+    if (isExcluded && !textCore.includes('hải sản') && !textCore.includes('tôm nhảy') && !textCore.includes('mực')) {
+      penaltyScore += 250;
+    }
+    if (!isDirectSeafood && dishMatchCount === 0) penaltyScore += 200;
+  }
+  if (moodId === 'budget') {
+    const minP = food.priceMin || 35000;
+    if (minP > 50000) penaltyScore += Math.round((minP - 50000) / 400);
+    else if (minP <= 35000) matchMonScore += 40;
+  }
+  if (moodId === 'celebrate') {
+    const maxP = food.priceMax || 60000;
+    if (maxP < 50000 && (food.rating || 4.5) < 4.6) penaltyScore += 80;
+    else if (maxP >= 100000) matchMonScore += 50;
+  }
+
+  const finalScore = matchMonScore + matchTenQuanScore + hopGuScore - penaltyScore;
+
+  let isValid = false;
+  if (penaltyScore >= 200) {
+    isValid = false;
+  } else if (dishMatchCount > 0 && finalScore > 40) {
+    isValid = true;
+  } else if ((matchMonScore > 50 || matchTenQuanScore > 40) && finalScore > 50 && penaltyScore < 120) {
+    isValid = true;
+  }
+
+  return {
+    finalScore: Math.round(finalScore),
+    isValid,
+    dishMatches: dishMatchCount,
+    matchMonScore,
+    matchTenQuanScore,
+    hopGuScore,
+    penaltyScore
+  };
+}
+
+if (typeof window !== 'undefined') {
+  window.MOOD_SCORING_RULES = MOOD_SCORING_RULES;
+  window.evaluateMoodScore = evaluateMoodScore;
+}
+
+
 
 class FoodApp {
   constructor() {
@@ -1199,98 +1554,80 @@ class FoodApp {
     }
   }
 
+  evaluateMoodScore(food, moodId) {
+    if (typeof window !== 'undefined' && typeof window.evaluateMoodScore === 'function') {
+      return window.evaluateMoodScore(food, moodId);
+    }
+    return { finalScore: 50, isValid: true };
+  }
+
   doesFoodMatchMood(food, moodId) {
     if (!food || !moodId) return true;
-    const name = (food.name || '').toLowerCase();
-    const rest = (food.restaurant || '').toLowerCase();
-    const cat = (food.category || '').toLowerCase();
-    const desc = (food.desc || '').toLowerCase();
-    const tags = Array.isArray(food.tags) ? food.tags.map(t => String(t).toLowerCase()) : [];
-    const allText = `${name} ${rest} ${cat} ${desc} ${tags.join(' ')}`;
+    const res = this.evaluateMoodScore(food, moodId);
+    return Boolean(res && res.isValid);
+  }
 
-    switch (moodId) {
-      case 'stress': { // Xả stress / Căng thẳng: ưu tiên đồ cay xé lưỡi kích thích endorphin hoặc đồ giòn rụm nhai xả stress
-        const isSpicy = /cay|sa tế|tomyum|sốt thái|ớt xiêm|mì cay|xé lưỡi|lẩu thái|măng cay/.test(allText);
-        const isCrunchy = /giòn|bánh xèo|chả ram|chiên|rán|bánh tráng|chân gà|nem lụi|nem chua rán/.test(allText);
-        return isSpicy || isCrunchy;
+  getFoodMoodCluster(food, moodId) {
+    if (!food) return 'other';
+    const text = `${food.name || ''} ${food.restaurant || ''} ${food.category || ''} ${(food.tags || []).join(' ')}`.toLowerCase();
+    const rules = (typeof window !== 'undefined' && window.MOOD_SCORING_RULES) ? window.MOOD_SCORING_RULES : MOOD_SCORING_RULES;
+    const rule = rules ? rules[moodId] : null;
+    if (rule && rule.clusters) {
+      for (const [cl, kws] of Object.entries(rule.clusters)) {
+        if (kws.some(k => text.includes(k))) return cl;
       }
-
-      case 'sweet': { // Thèm ngọt: CHỈ hiện các quán bánh, đồ ngọt, chè, kem, trà sữa
-        // 1. Chặn tuyệt đối các món mặn: cơm gà, bún bò, bún cá, phở, lẩu, bánh xèo, thịt nướng...
-        const isSavoryMeal = /cơm gà|cơm tấm|cơm niêu|cơm sườn|bún bò|bún cá|bún sứa|bún riêu|bún chả|bún đậu|phở|bánh canh|hủ tiếu|mì quảng|bánh xèo|chả ram|lẩu |lẩu hải sản|hải sản tươi sống|mực lá|bò né|gà chỉ|ốc luộc|bò nướng|gà nướng|thịt nướng/.test(name);
-        if (isSavoryMeal) return false;
-
-        // 2. Phải là quán đồ ngọt / đồ uống
-        const isSweet = ['dessert', 'boba', 'cafe', 'bakery'].includes(cat) ||
-          /trà sữa|chè|kem|bánh ngọt|tiệm bánh|bakery|cake|gelato|flan|bingsu|sinh tố|nước ép|trà đào|trà dâu|trà trái cây|sữa chua|boba|đường đen|caramel|pudding|tàu hũ|chè nhớ|bánh su|waffle|crepe|tiramisu|matcha|kem bơ|kem ý|thạch phô mai/.test(allText);
-        return Boolean(isSweet);
-      }
-
-      case 'zen': { // Thanh tịnh: CHỈ hiển thị các quán chay / món chay thuần chay
-        return window.isVegetarianFood ? window.isVegetarianFood(food) : (cat === 'vegetarian' || allText.includes('chay'));
-      }
-
-      case 'seafood': { // Hải sản: CHỈ hiện các quán và món hải sản tươi sống đặc sản biển (KHÔNG nhận bánh xèo tôm, mì quảng tôm)
-        // 1. Chặn triệt để: Món ăn vặt / điểm tâm sáng / bún phở dù có dùng nguyên liệu tôm, cua hay chả cá
-        const isExcluded = /bánh xèo|bánh tráng|mì quảng|bánh canh|bún bò|bún chả cá|bún cá|bún riêu|phở|bánh mì|hủ tiếu|xôi|chè|trà sữa|cà phê|tiệm trà|sinh tố|bánh bèo|chả ram/.test(name) ||
-                           /bánh xèo|mì quảng|bánh mì|tiệm trà|trà sữa|cà phê/.test(rest);
-        if (isExcluded) return false;
-
-        // 2. Phải là: Quán chuyên hải sản, quán ốc, ghẹ hoặc món hải sản tươi sống
-        const isSeafoodDirect = cat === 'seafood' ||
-          /hải sản|quán ốc|ốc biển|ốc hương|cua huỳnh đế|ghẹ|nghĩa ghẹ|vua ghẹ|tôm hùm|tôm tích|tôm nướng|mực lá|mực hấp|mực nướng|cá mú|cá tà ma|sò huyết|sò điệp|hàu nướng|nhum biển|nghêu|ngêu|chíp chíp|vẹm|bào ngư|lẩu hải sản|đặc sản biển/.test(allText);
-
-        const isNotSeafood = cat === 'vegetarian' || cat === 'boba' || allText.includes('chay') || allText.includes('trà sữa');
-        return isSeafoodDirect && !isNotSeafood;
-      }
-
-      case 'snack': { // Thèm ăn vặt: bánh tráng nướng, nem nướng, chân gà, xiên que, cá viên chiên, ốc vỉa hè, bánh bèo, bánh xèo, chè, kem, trà sữa
-        return ['snack', 'streetfood', 'fastfood', 'boba'].includes(cat) ||
-          /ăn vặt|bánh tráng|nem nướng|nem chua|chả ram|chân gà|xiên que|cá viên|bò bía|bánh bèo|bánh xèo|bánh khọt|bánh căn|khoai lang lắc|bánh gà|tàu hũ|kem|bánh tiêu|bánh quẩy|trứng cút|xoài lắc|bánh tráng nướng|bánh tráng trộn|da heo|gỏi cuốn|ốc/.test(allText);
-      }
-
-      case 'hangout': { // Lai rai: mồi bén, quán nhậu, nem nướng, chân gà, bia, đồ nướng
-        const isHangout = /quán nhậu|nướng|bbq|mực lá|chân gà|bia|nem nướng|xì xèo|ốc|mồi|lai rai/.test(allText);
-        const isSweetOnly = ['boba'].includes(cat) && !/ăn vặt|ốc|chân gà/.test(allText);
-        return isHangout && !isSweetOnly;
-      }
-
-      case 'budget': { // Viêm túi: giá min <= 50k
-        const minPrice = window.getFoodMinPrice ? window.getFoodMinPrice(food) : (food.priceMin || 35000);
-        return minPrice <= 50000;
-      }
-
-      case 'refreshing': { // Giải nhiệt: trà trái cây, nước ép, sinh tố, dừa, kem, chè mát
-        return /trà |nước ép|sinh tố|dừa|kem|chè|sứa|thanh mát|giải nhiệt|đá bào/.test(allText);
-      }
-
-      case 'celebrate': { // Tự thưởng: tiệc hải sản tươi sống, buffet, lẩu tiệc, steak
-        return (food.priceMax && food.priceMax >= 90000) || /tôm hùm|cua huỳnh đế|cá mú|bò bít tết|hải sản tươi sống|buffet|tiệc|đại tiệc/.test(allText);
-      }
-
-      case 'date': { // Hẹn hò: view biển, rooftop, cà phê lãng mạn, steak, sushi
-        return /view biển|lãng mạn|rooftop|steak|pizza|sushi|bờ biển|acoustic|sang trọng|chill/.test(allText);
-      }
-
-      case 'comfort': { // Cần vỗ về: món nước nóng hổi, bún bò, cháo, chè ấm, súp
-        return /bánh canh|bún bò|cháo|chè|súp|hủ tiếu|phở|ấm áp|béo|nóng hổi/.test(allText);
-      }
-
-      case 'craving': // Thèm ăn ngon: món ngon đậm đà đặc sản
-      default:
-        return Array.isArray(food.moodIds) ? food.moodIds.includes(moodId) : true;
     }
+    return food.category || 'other';
+  }
+
+  /**
+   * Tầng Đa Dạng Hóa (Diversification Layer):
+   * Ngăn chặn tình trạng top đầu toàn một kiểu món (vd: toàn bánh tráng hoặc toàn kem).
+   * Xen kẽ hài hòa các phân nhánh món đặc trưng của tâm trạng.
+   */
+  diversifyFoodList(scoredList, moodId) {
+    if (!Array.isArray(scoredList) || scoredList.length <= 2) return scoredList;
+    const remaining = [...scoredList];
+    const diversified = [];
+    const maxConsecutive = 2; // Tối đa 2 quán cùng phân nhóm món đứng liền kề nhau
+
+    while (remaining.length > 0) {
+      let pickIndex = 0;
+      if (diversified.length >= maxConsecutive) {
+        const item1 = diversified[diversified.length - 1];
+        const item2 = diversified[diversified.length - 2];
+        const food1 = item1.food || item1;
+        const food2 = item2.food || item2;
+        const cl1 = this.getFoodMoodCluster(food1, moodId);
+        const cl2 = this.getFoodMoodCluster(food2, moodId);
+
+        if (cl1 === cl2) {
+          // Tìm món thuộc phân nhánh khác trong top ứng viên kế tiếp
+          const altIndex = remaining.findIndex(candidate => {
+            const f = candidate.food || candidate;
+            return this.getFoodMoodCluster(f, moodId) !== cl1;
+          });
+          if (altIndex !== -1 && altIndex <= 8) {
+            pickIndex = altIndex;
+          }
+        }
+      }
+      diversified.push(remaining.splice(pickIndex, 1)[0]);
+    }
+    return diversified;
   }
 
   // ==========================================================
   // THUẬT TOÁN ĐỀ XUẤT THÔNG MINH FOODTINDER (4 TRỤ CỘT & FALLBACK)
   // ==========================================================
 
-  // 1. XÂY DỰNG MA TRẬN THUỘC TÍNH (ATTRIBUTE MATRIX)
+  // 1. XÂY DỰNG MA TRẬN THUỘC TÍNH (ATTRIBUTE MATRIX) & ĐIỂM TÂM TRẠNG CỐT LÕI
   calculateMoodRelevance(food, moodId) {
     if (!food || !moodId) return 0;
-    // Kiểm tra tính phù hợp tuyệt đối: Nếu không khớp tiêu chí tâm trạng thì loại bỏ triệt để
-    if (!this.doesFoodMatchMood(food, moodId)) {
+    
+    // Đánh giá điểm theo công thức Score(Q, M) = w1*MatchMón + w2*MatchTênQuán + w3*HợpGu - w4*PhạtLệchNhóm
+    const evalResult = this.evaluateMoodScore(food, moodId);
+    if (!evalResult || !evalResult.isValid) {
       return -9999;
     }
 
@@ -1303,19 +1640,19 @@ class FoodApp {
     const fatiguedAttrs = sessionState.fatiguedAttrs || [];
     const counterTasteBonus = sessionState.counterTasteBonus || {};
 
-    let moodScore = 100; // Điểm nền tảng khi đã khớp tiêu chuẩn tâm trạng
+    let moodScore = evalResult.finalScore; // Điểm xuất phát từ công thức cốt lõi
     let matchedAttrCount = 0;
 
     // Tính điểm theo ma trận thuộc tính vị giác
     foodAttrs.forEach(attr => {
       let weight = (typeof moodWeights[attr] === 'number') ? moodWeights[attr] : 0;
 
-      // 3. Học từ lịch sử Swipe: nếu tag bị quẹt trái liên tiếp >= 3 lần -> giảm trọng số 65%
+      // Học từ lịch sử Swipe: nếu tag bị quẹt trái liên tiếp >= 3 lần -> giảm trọng số 65%
       if (fatiguedAttrs.includes(attr)) {
         weight = weight * 0.35;
       }
 
-      moodScore += weight * 35;
+      moodScore += weight * 25;
       if (weight > 0.5) matchedAttrCount++;
 
       // Trộn thêm điểm từ thuộc tính đối trọng nếu người dùng đang chán tag cũ
@@ -1325,9 +1662,9 @@ class FoodApp {
     });
 
     // Thưởng cho các món kết hợp đa thuộc tính khớp hoàn hảo
-    if (matchedAttrCount >= 2) moodScore += 25;
+    if (matchedAttrCount >= 2) moodScore += 20;
 
-    // 4. Dữ liệu từ Đám đông (Crowdsourcing Tags)
+    // Dữ liệu từ Đám đông (Crowdsourcing Tags)
     const crowdScore = this.getCrowdsourceScore(food.id, moodId);
     moodScore += Math.min(30, crowdScore * 3);
 
@@ -1631,7 +1968,8 @@ class FoodApp {
     });
 
     scored.sort((a, b) => b.score - a.score);
-    return scored.map(item => item.food);
+    const diversifiedScored = this.diversifyFoodList(scored, moodId);
+    return diversifiedScored.map(item => item.food);
   }
 
   renderHeader() {
@@ -2986,7 +3324,7 @@ class FoodApp {
     }
 
     // Sắp xếp điểm số thông minh: Quán mở cửa -> Contextual Fusion (Tâm trạng x 2 + Thời tiết + Giờ) -> Tìm kiếm -> Khoảng cách -> Rating
-    const scoredFoods = filteredFoods.map(food => {
+    let scoredFoods = filteredFoods.map(food => {
       let score = 0;
       const status = window.getRestaurantStatus ? window.getRestaurantStatus(food.openTime, now) : { isOpen: true };
       if (status.isOpen) score += 40;
@@ -3017,6 +3355,9 @@ class FoodApp {
       scoredFoods.sort((a, b) => ((b.food.rating || 0) - (a.food.rating || 0)) || (b.score - a.score));
     } else {
       scoredFoods.sort((a, b) => (b.score - a.score) || ((a.food.distance || 0) - (b.food.distance || 0)));
+      if (!hasSearch && activeMoodId) {
+        scoredFoods = this.diversifyFoodList(scoredFoods, activeMoodId);
+      }
     }
     const totalCount = scoredFoods.length;
     const currentLimit = this.feedLimit || 24;
