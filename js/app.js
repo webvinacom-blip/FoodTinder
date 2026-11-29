@@ -1244,8 +1244,9 @@ class FoodApp {
         return isSeafoodDirect && !isNotSeafood;
       }
 
-      case 'spicy': { // Thèm cay: món cay xé lưỡi, mì cay, lẩu thái, sa tế
-        return /cay|sa tế|tomyum|sốt thái|ớt xiêm|mì cay|chua cay|sốt cay|xé lưỡi|lẩu thái|măng cay/.test(allText);
+      case 'snack': { // Thèm ăn vặt: bánh tráng nướng, nem nướng, chân gà, xiên que, cá viên chiên, ốc vỉa hè, bánh bèo, bánh xèo, chè, kem, trà sữa
+        return ['snack', 'streetfood', 'fastfood', 'boba'].includes(cat) ||
+          /ăn vặt|bánh tráng|nem nướng|nem chua|chả ram|chân gà|xiên que|cá viên|bò bía|bánh bèo|bánh xèo|bánh khọt|bánh căn|khoai lang lắc|bánh gà|tàu hũ|kem|bánh tiêu|bánh quẩy|trứng cút|xoài lắc|bánh tráng nướng|bánh tráng trộn|da heo|gỏi cuốn|ốc/.test(allText);
       }
 
       case 'hangout': { // Lai rai: mồi bén, quán nhậu, nem nướng, chân gà, bia, đồ nướng
@@ -1254,33 +1255,13 @@ class FoodApp {
         return isHangout && !isSweetOnly;
       }
 
-      case 'chill': { // Thư giãn: quán cafe, trà sữa, tiệm bánh, ăn vặt nhẹ nhàng
-        return ['cafe', 'boba', 'dessert', 'bakery'].includes(cat) ||
-          /cà phê|cafe|coffee|trà sữa|trà hoa|trà đào|chè|kem|bánh ngọt|tiệm trà|tiệm bánh|sinh tố/.test(allText);
-      }
-
-      case 'healthy': { // Eat Clean: chay, salad, rau củ, nước ép, thanh đạm
-        const isHealthy = /chay|salad|rau|nước ép|sinh tố|sữa chua|thanh đạm|eat clean|sứa|bún cá thanh/.test(allText);
-        const isGreasy = /nướng mỡ|chiên giòn|thịt mỡ|lẩu cay|gà rán/.test(name);
-        return isHealthy && !isGreasy;
-      }
-
       case 'budget': { // Viêm túi: giá min <= 50k
         const minPrice = window.getFoodMinPrice ? window.getFoodMinPrice(food) : (food.priceMin || 35000);
         return minPrice <= 50000;
       }
 
-      case 'late_night': { // Ăn đêm: quán mở khuya sau 22:30 hoặc cháo đêm, ốc đêm
-        const openTime = food.openTime || '';
-        return /22:30|23:|24:|00:|01:|02:|23h|24h/.test(openTime) || /ăn đêm|khuya|cháo đêm|ốc đêm/.test(allText);
-      }
-
       case 'refreshing': { // Giải nhiệt: trà trái cây, nước ép, sinh tố, dừa, kem, chè mát
         return /trà |nước ép|sinh tố|dừa|kem|chè|sứa|thanh mát|giải nhiệt|đá bào/.test(allText);
-      }
-
-      case 'quick': { // Nhanh gọn: bánh mì, xôi, bánh bao, bánh bèo, ăn liền
-        return /bánh mì|xôi|bánh bao|bánh bèo|bò né|nhanh gọn|tiện lợi/.test(allText);
       }
 
       case 'celebrate': { // Tự thưởng: tiệc hải sản tươi sống, buffet, lẩu tiệc, steak
@@ -1302,7 +1283,6 @@ class FoodApp {
       }
 
       case 'craving': // Thèm ăn ngon: món ngon đậm đà đặc sản
-      case 'energetic': // Sôi động: món nhậu, nướng, lẩu, hội bạn
       default:
         return Array.isArray(food.moodIds) ? food.moodIds.includes(moodId) : true;
     }
@@ -1821,15 +1801,15 @@ class FoodApp {
       } else {
         suggestion = 'thèm ăn ngon ngày nắng ráo, thưởng thức ngay các món đậm đà hấp dẫn nào!';
       }
-    } else if (moodId === 'chill') {
+    } else if (moodId === 'snack') {
       if (isRaining) {
-        suggestion = 'trời mưa lãng mạn, ngồi góc quán quen nhâm nhi cà phê hay chút bánh ngọt nhé!';
+        suggestion = 'trời mưa lất phất, rủ bạn nhâm nhi đĩa bánh tráng nướng giòn rụm hay nem nướng ấm nóng nhé!';
       } else if (isPleasant) {
-        suggestion = 'tiết trời mát mẻ dễ chịu, ghé quán cà phê xinh hay làm bát bún thanh nhẹ nhé?';
+        suggestion = 'tiết trời mát mẻ dễ chịu, oanh tạc thiên đường ăn vặt với xiên que, bánh tráng, bánh bèo nào!';
       } else if (isHot) {
-        suggestion = 'trời oi bức, trốn nắng trong quán máy lạnh làm ly trà thanh mát thư giãn nào!';
+        suggestion = 'ngày nắng ráo, làm ly trà sữa mát lạnh kèm đồ ăn vặt nhâm nhi cực đã nhé!';
       } else {
-        suggestion = 'trời se lạnh bình yên, nhâm nhi tách trà ấm ngắm phố phường nhé!';
+        suggestion = 'chiều tà hoặc tối rảnh rỗi, làm đĩa đồ ăn vặt thơm ngon giòn rụm cùng cạ cứng nào!';
       }
     } else if (moodId === 'sweet') {
       suggestion = 'hôm nay thèm chút ngọt ngào, làm ly trà sữa hay bát chè ngon nạp lại năng lượng nhé!';
@@ -1841,14 +1821,8 @@ class FoodApp {
       suggestion = 'hôm nay lên kèo lai rai, gọi đĩa nem nướng, mực nướng xì xèo cùng bạn bè thôi!';
     } else if (moodId === 'refreshing') {
       suggestion = 'ngày oi bức cần giải nhiệt cấp tốc, làm ly trà trái cây mát lạnh hay trái dừa ngọt lịm nhé!';
-    } else if (moodId === 'quick') {
-      suggestion = 'bận rộn cần ăn nhanh gọn, làm ổ bánh mì giòn rụm hay gói xôi nóng chắc dạ nào!';
-    } else if (moodId === 'energetic') {
-      suggestion = 'tinh thần đang lên cao, kéo hội bạn đi ăn uống tụ tập xôm tụ thôi nào!';
     } else if (moodId === 'tired') {
       suggestion = 'làm việc vất vả rồi, nạp lại năng lượng bằng bát súp bổ dưỡng hay món nước thanh đạm nhé!';
-    } else if (moodId === 'healthy') {
-      suggestion = 'hôm nay nhẹ nhàng thanh lọc cơ thể với salad tươi giòn hay món ăn thanh sạch nhé!';
     } else if (moodId === 'budget') {
       suggestion = 'hôm nay ăn gì vừa ngon - bổ - rẻ chuẩn tiêu chí sinh viên nhỉ?';
     } else if (moodId === 'celebrate') {
@@ -1896,7 +1870,7 @@ class FoodApp {
         </button>
       </div>
 
-      <!-- 3-column Grid for all 18 moods: py-2 px-1 rounded-xl, text-[11px] leading-tight no truncate -->
+      <!-- 3-column Grid for moods: py-2 px-1 rounded-xl, text-[11px] leading-tight no truncate -->
       <div class="grid grid-cols-3 gap-2">
         ${moodsToShow.map(m => {
           const isSelected = m.id === this.currentMood;
@@ -1922,7 +1896,7 @@ class FoodApp {
   }
 
   toggleMoodsExpand() {
-    // Deprecated: 18 moods are now always shown
+    // Deprecated: moods are now always shown
     this.renderMoodSelector();
   }
 

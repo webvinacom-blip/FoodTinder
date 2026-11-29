@@ -37,7 +37,8 @@
       "seafood",
       "hangout",
       "comfort",
-      "craving"
+      "craving",
+      "snack"
     ],
     "tags": [
       "#ỐcHoa",
@@ -106,9 +107,9 @@
     "lat": 13.7713763,
     "lng": 109.2203514,
     "moodIds": [
-      "late_night",
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -210,7 +211,6 @@
     "lng": 109.22820569999999,
     "moodIds": [
       "refreshing",
-      "healthy",
       "budget",
       "comfort",
       "tired",
@@ -316,10 +316,8 @@
     "lat": 13.7719768,
     "lng": 109.23225459999999,
     "moodIds": [
-      "energetic",
       "celebrate",
       "comfort",
-      "spicy",
       "tired"
     ],
     "weather": [
@@ -422,7 +420,8 @@
     "lng": 109.22367729999999,
     "moodIds": [
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -521,7 +520,8 @@
     "lat": 13.786455799999999,
     "lng": 109.2204124,
     "moodIds": [
-      "craving"
+      "craving",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -621,7 +621,8 @@
     "lng": 109.2107266,
     "moodIds": [
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -722,7 +723,8 @@
     "lng": 109.246663,
     "moodIds": [
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -828,7 +830,8 @@
       "tired",
       "craving",
       "budget",
-      "comfort"
+      "comfort",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -927,10 +930,10 @@
     "lat": 13.7731292,
     "lng": 109.2304384,
     "moodIds": [
-      "energetic",
       "craving",
       "budget",
-      "hangout"
+      "hangout",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -1037,12 +1040,11 @@
     "lng": 109.2357036,
     "moodIds": [
       "refreshing",
-      "quick",
       "comfort",
       "budget",
       "sweet",
       "tired",
-      "chill"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -1146,7 +1148,8 @@
     "moodIds": [
       "hangout",
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -1247,9 +1250,9 @@
     "lat": 13.7603495,
     "lng": 109.2094401,
     "moodIds": [
-      "late_night",
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -1352,8 +1355,7 @@
     "moodIds": [
       "sweet",
       "date",
-      "budget",
-      "chill"
+      "budget"
     ],
     "weather": [
       "sunny",
@@ -1453,11 +1455,10 @@
     "lat": 13.7752999,
     "lng": 109.2321461,
     "moodIds": [
-      "energetic",
       "refreshing",
       "budget",
       "sweet",
-      "chill"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -1562,13 +1563,11 @@
     "lat": 13.7638644,
     "lng": 109.2231468,
     "moodIds": [
-      "energetic",
       "refreshing",
       "budget",
-      "late_night",
       "sweet",
       "date",
-      "chill"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -1676,7 +1675,6 @@
       "hangout",
       "celebrate",
       "craving",
-      "late_night",
       "seafood"
     ],
     "weather": [
@@ -1784,7 +1782,8 @@
       "hangout",
       "celebrate",
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -1885,12 +1884,12 @@
     "lat": 13.7783997,
     "lng": 109.23090529999999,
     "moodIds": [
-      "energetic",
       "hangout",
       "celebrate",
       "craving",
       "comfort",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -1993,9 +1992,9 @@
     "lat": 13.758032199999999,
     "lng": 109.21548469999999,
     "moodIds": [
-      "late_night",
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -2097,7 +2096,8 @@
     "lng": 109.21634569999999,
     "moodIds": [
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -2197,9 +2197,9 @@
     "lat": 13.7838943,
     "lng": 109.2236004,
     "moodIds": [
-      "late_night",
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -2301,7 +2301,8 @@
     "lng": 109.1908799,
     "moodIds": [
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -2402,7 +2403,8 @@
     "lng": 109.2321671,
     "moodIds": [
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -2502,11 +2504,9 @@
     "lat": 13.768651799999999,
     "lng": 109.23149199999999,
     "moodIds": [
-      "energetic",
       "hangout",
       "celebrate",
       "craving",
-      "spicy",
       "seafood"
     ],
     "weather": [
@@ -2714,9 +2714,9 @@
     "lat": 13.7762289,
     "lng": 109.2324988,
     "moodIds": [
-      "late_night",
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -2919,9 +2919,8 @@
     "lng": 109.2300764,
     "moodIds": [
       "sweet",
-      "late_night",
       "refreshing",
-      "chill"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -3026,7 +3025,7 @@
       "sweet",
       "refreshing",
       "budget",
-      "chill"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -3126,8 +3125,7 @@
     "lat": 13.771768699999999,
     "lng": 109.22459359999999,
     "moodIds": [
-      "craving",
-      "chill"
+      "craving"
     ],
     "weather": [
       "sunny",
@@ -3227,12 +3225,11 @@
     "lat": 13.7633952,
     "lng": 109.2165517,
     "moodIds": [
-      "energetic",
       "refreshing",
       "budget",
       "sweet",
       "date",
-      "chill"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -3437,10 +3434,8 @@
     "lat": 13.7719019,
     "lng": 109.2241014,
     "moodIds": [
-      "energetic",
       "hangout",
       "craving",
-      "quick",
       "budget"
     ],
     "weather": [
@@ -3543,11 +3538,10 @@
     "lat": 13.766555799999999,
     "lng": 109.2281386,
     "moodIds": [
-      "energetic",
       "hangout",
       "celebrate",
       "craving",
-      "late_night"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -3652,12 +3646,11 @@
     "lat": 13.753511399999999,
     "lng": 109.2103805,
     "moodIds": [
-      "energetic",
       "refreshing",
       "budget",
       "sweet",
       "date",
-      "chill"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -3763,7 +3756,8 @@
       "celebrate",
       "date",
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -3867,12 +3861,10 @@
     "lat": 13.7635642,
     "lng": 109.2185136,
     "moodIds": [
-      "energetic",
       "hangout",
       "craving",
       "budget",
-      "spicy",
-      "late_night"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -3978,10 +3970,8 @@
     "lat": 13.773330699999999,
     "lng": 109.22982999999999,
     "moodIds": [
-      "energetic",
       "zen",
-      "tired",
-      "healthy"
+      "tired"
     ],
     "weather": [
       "sunny",
@@ -4082,14 +4072,11 @@
     "lat": 13.7685075,
     "lng": 109.2198301,
     "moodIds": [
-      "energetic",
       "craving",
       "budget",
       "refreshing",
-      "spicy",
-      "late_night",
       "sweet",
-      "chill"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -4195,7 +4182,6 @@
     "lat": 13.7687349,
     "lng": 109.220462,
     "moodIds": [
-      "late_night",
       "craving",
       "budget",
       "comfort"
@@ -4302,8 +4288,8 @@
       "craving",
       "budget",
       "comfort",
-      "late_night",
-      "tired"
+      "tired",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -4404,7 +4390,6 @@
     "lat": 13.7638006,
     "lng": 109.21788699999999,
     "moodIds": [
-      "late_night",
       "seafood",
       "comfort"
     ],
@@ -4510,9 +4495,9 @@
     "lng": 109.2260417,
     "moodIds": [
       "refreshing",
-      "quick",
       "budget",
-      "craving"
+      "craving",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -4617,12 +4602,9 @@
     "lat": 13.766353899999999,
     "lng": 109.2204922,
     "moodIds": [
-      "energetic",
       "hangout",
-      "quick",
       "budget",
-      "craving",
-      "late_night"
+      "craving"
     ],
     "weather": [
       "sunny",
@@ -4727,8 +4709,7 @@
     "moodIds": [
       "sweet",
       "date",
-      "budget",
-      "chill"
+      "budget"
     ],
     "weather": [
       "sunny",
@@ -4828,11 +4809,10 @@
     "lat": 13.766086699999999,
     "lng": 109.21889979999999,
     "moodIds": [
-      "quick",
       "budget",
       "craving",
-      "late_night",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -5038,7 +5018,6 @@
     "lng": 109.23412069999999,
     "moodIds": [
       "refreshing",
-      "healthy",
       "budget",
       "comfort",
       "tired",
@@ -5144,11 +5123,9 @@
     "lat": 13.758173699999999,
     "lng": 109.2144534,
     "moodIds": [
-      "energetic",
       "celebrate",
       "craving",
       "comfort",
-      "spicy",
       "seafood"
     ],
     "weather": [
@@ -5249,10 +5226,7 @@
     "lat": 13.7683863,
     "lng": 109.2201355,
     "moodIds": [
-      "energetic",
-      "healthy",
       "zen",
-      "late_night",
       "tired"
     ],
     "weather": [
@@ -5355,10 +5329,10 @@
     "lat": 13.773514299999999,
     "lng": 109.23204109999999,
     "moodIds": [
-      "energetic",
       "celebrate",
       "craving",
-      "hangout"
+      "hangout",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -5461,7 +5435,8 @@
     "moodIds": [
       "hangout",
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -5562,7 +5537,8 @@
     "lat": 13.764118,
     "lng": 109.2157728,
     "moodIds": [
-      "craving"
+      "craving",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -5665,7 +5641,8 @@
     "moodIds": [
       "hangout",
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -5766,8 +5743,6 @@
     "lat": 13.774525299999999,
     "lng": 109.2274205,
     "moodIds": [
-      "spicy",
-      "late_night",
       "comfort"
     ],
     "weather": [
@@ -5875,7 +5850,8 @@
     "moodIds": [
       "hangout",
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -5977,9 +5953,9 @@
     "lng": 109.2091495,
     "moodIds": [
       "hangout",
-      "late_night",
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -6082,9 +6058,9 @@
     "lng": 109.2365938,
     "moodIds": [
       "hangout",
-      "late_night",
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -6188,7 +6164,8 @@
     "moodIds": [
       "hangout",
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -6292,7 +6269,8 @@
     "moodIds": [
       "hangout",
       "craving",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -6397,7 +6375,8 @@
       "craving",
       "budget",
       "tired",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -6503,8 +6482,8 @@
       "hangout",
       "celebrate",
       "craving",
-      "late_night",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -6607,10 +6586,8 @@
     "lng": 109.23412069999999,
     "moodIds": [
       "refreshing",
-      "healthy",
       "budget",
       "comfort",
-      "late_night",
       "tired",
       "seafood"
     ],
@@ -6819,7 +6796,6 @@
     "lng": 109.1959985,
     "moodIds": [
       "refreshing",
-      "healthy",
       "budget",
       "comfort",
       "tired",
@@ -7135,7 +7111,6 @@
     "lng": 109.23114299999999,
     "moodIds": [
       "refreshing",
-      "healthy",
       "budget",
       "comfort",
       "tired",
@@ -7242,7 +7217,6 @@
     "lng": 109.21407599999999,
     "moodIds": [
       "refreshing",
-      "healthy",
       "budget",
       "comfort",
       "tired",
@@ -7349,10 +7323,8 @@
     "lng": 109.2324981,
     "moodIds": [
       "refreshing",
-      "healthy",
       "budget",
       "comfort",
-      "late_night",
       "tired",
       "seafood"
     ],
@@ -7662,15 +7634,12 @@
     "lat": 13.7653313,
     "lng": 109.2133255,
     "moodIds": [
-      "energetic",
       "hangout",
       "refreshing",
       "budget",
       "craving",
-      "late_night",
       "tired",
-      "seafood",
-      "chill"
+      "seafood"
     ],
     "weather": [
       "sunny",
@@ -7775,7 +7744,6 @@
     "lat": 13.777633,
     "lng": 109.2272388,
     "moodIds": [
-      "late_night",
       "craving",
       "budget",
       "comfort"
@@ -7880,7 +7848,6 @@
     "lng": 109.22347429999999,
     "moodIds": [
       "seafood",
-      "quick",
       "budget",
       "comfort"
     ],
@@ -8297,8 +8264,8 @@
       "craving",
       "budget",
       "comfort",
-      "late_night",
-      "tired"
+      "tired",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -8402,9 +8369,9 @@
       "craving",
       "budget",
       "comfort",
-      "late_night",
       "tired",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -8510,8 +8477,8 @@
       "craving",
       "budget",
       "comfort",
-      "late_night",
-      "tired"
+      "tired",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -8614,7 +8581,8 @@
       "tired",
       "craving",
       "budget",
-      "comfort"
+      "comfort",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -8714,10 +8682,8 @@
     "lat": 13.7682658,
     "lng": 109.21724979999999,
     "moodIds": [
-      "energetic",
       "zen",
-      "tired",
-      "healthy"
+      "tired"
     ],
     "weather": [
       "sunny",
@@ -8822,7 +8788,8 @@
       "tired",
       "craving",
       "budget",
-      "comfort"
+      "comfort",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -8922,11 +8889,8 @@
     "lat": 13.7816952,
     "lng": 109.2306967,
     "moodIds": [
-      "energetic",
       "celebrate",
-      "comfort",
-      "spicy",
-      "late_night"
+      "comfort"
     ],
     "weather": [
       "sunny",
@@ -9028,9 +8992,7 @@
     "lng": 109.2164241,
     "moodIds": [
       "zen",
-      "late_night",
-      "tired",
-      "healthy"
+      "tired"
     ],
     "weather": [
       "sunny",
@@ -9131,7 +9093,6 @@
     "lat": 13.7778259,
     "lng": 109.23069009999999,
     "moodIds": [
-      "energetic",
       "comfort",
       "celebrate",
       "hangout"
@@ -9235,7 +9196,6 @@
     "moodIds": [
       "sweet",
       "tired",
-      "healthy",
       "refreshing"
     ],
     "weather": [
@@ -9337,12 +9297,12 @@
     "lat": 13.781346099999999,
     "lng": 109.2325023,
     "moodIds": [
-      "energetic",
       "hangout",
       "celebrate",
       "craving",
       "comfort",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -9445,9 +9405,9 @@
     "lat": 13.784405,
     "lng": 109.22291799999999,
     "moodIds": [
-      "healthy",
       "budget",
-      "craving"
+      "craving",
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -9545,10 +9505,8 @@
     "lat": 13.7623456,
     "lng": 109.2167798,
     "moodIds": [
-      "energetic",
       "zen",
-      "tired",
-      "healthy"
+      "tired"
     ],
     "weather": [
       "sunny",
@@ -9647,7 +9605,6 @@
     "lat": 13.7634162,
     "lng": 109.2148295,
     "moodIds": [
-      "spicy",
       "comfort"
     ],
     "weather": [
@@ -9859,11 +9816,8 @@
     "lat": 13.7546076,
     "lng": 109.21375689999999,
     "moodIds": [
-      "energetic",
       "celebrate",
-      "comfort",
-      "spicy",
-      "late_night"
+      "comfort"
     ],
     "weather": [
       "sunny",
@@ -9965,12 +9919,10 @@
     "lat": 13.768888299999999,
     "lng": 109.2191385,
     "moodIds": [
-      "energetic",
       "hangout",
       "craving",
       "budget",
-      "spicy",
-      "late_night"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -10077,12 +10029,11 @@
     "lat": 13.772720099999999,
     "lng": 109.2301665,
     "moodIds": [
-      "energetic",
       "hangout",
       "craving",
       "budget",
       "comfort",
-      "late_night"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -10189,11 +10140,10 @@
     "lat": 13.763789,
     "lng": 109.21790899999999,
     "moodIds": [
-      "energetic",
       "hangout",
       "craving",
       "budget",
-      "spicy"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -10302,11 +10252,9 @@
     "lng": 109.231717,
     "moodIds": [
       "refreshing",
-      "quick",
       "budget",
-      "late_night",
       "sweet",
-      "chill"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -10407,13 +10355,11 @@
     "lat": 13.7659307,
     "lng": 109.2126993,
     "moodIds": [
-      "energetic",
       "hangout",
       "refreshing",
       "budget",
       "craving",
-      "sweet",
-      "chill"
+      "sweet"
     ],
     "weather": [
       "sunny",
@@ -10519,9 +10465,8 @@
       "refreshing",
       "budget",
       "sweet",
-      "late_night",
       "tired",
-      "chill"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -10622,11 +10567,10 @@
     "lng": 109.2238159,
     "moodIds": [
       "refreshing",
-      "healthy",
       "budget",
       "sweet",
       "tired",
-      "chill"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -10726,12 +10670,11 @@
     "lat": 13.771051,
     "lng": 109.214982,
     "moodIds": [
-      "energetic",
       "refreshing",
       "budget",
       "sweet",
       "tired",
-      "chill"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -10837,8 +10780,7 @@
       "refreshing",
       "budget",
       "sweet",
-      "late_night",
-      "chill"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -10943,8 +10885,7 @@
     "moodIds": [
       "sweet",
       "refreshing",
-      "budget",
-      "chill"
+      "budget"
     ],
     "weather": [
       "sunny",
@@ -11046,8 +10987,7 @@
     "moodIds": [
       "sweet",
       "refreshing",
-      "budget",
-      "chill"
+      "budget"
     ],
     "weather": [
       "sunny",
@@ -11150,7 +11090,7 @@
       "sweet",
       "refreshing",
       "budget",
-      "chill"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -11255,7 +11195,7 @@
       "budget",
       "sweet",
       "seafood",
-      "chill"
+      "snack"
     ],
     "weather": [
       "sunny",
@@ -11360,7 +11300,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -11418,7 +11358,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -11475,7 +11415,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -11531,7 +11471,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -11588,7 +11528,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -11645,7 +11585,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -11701,7 +11641,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -11757,7 +11697,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -11814,7 +11754,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -11870,7 +11810,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -11926,7 +11866,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -11982,7 +11922,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -12039,7 +11979,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "snack"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -12097,7 +12037,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -12154,7 +12094,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -12211,7 +12151,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -12266,7 +12206,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -12324,7 +12264,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -12379,7 +12319,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -12437,7 +12377,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -12492,7 +12432,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -12550,7 +12490,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -12605,7 +12545,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -12661,7 +12601,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -12718,7 +12658,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -12774,7 +12714,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -12829,7 +12769,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -12885,7 +12825,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -12943,7 +12883,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -12998,7 +12938,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -13054,7 +12994,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -13112,7 +13052,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -13168,7 +13108,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -13225,7 +13165,8 @@
     ],
     "moodIds": [
       "hangout",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -13283,7 +13224,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -13340,7 +13281,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -13397,7 +13338,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -13452,7 +13393,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -13508,7 +13449,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -13564,7 +13505,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -13620,7 +13561,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -13677,7 +13618,7 @@
     ],
     "moodIds": [
       "sweet",
-      "chill"
+      "snack"
     ],
     "openTime": "09:00 - 22:30",
     "hasShopeeDelivery": false,
@@ -13733,7 +13674,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -13789,7 +13730,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -13845,7 +13786,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -14870,7 +14811,8 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "comfort"
+      "comfort",
+      "snack"
     ],
     "openTime": "06:00 - 13:30, 16:30 - 21:30",
     "hasShopeeDelivery": false,
@@ -14930,7 +14872,8 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "craving"
+      "craving",
+      "snack"
     ],
     "openTime": "07:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -15222,7 +15165,8 @@
     ],
     "moodIds": [
       "hangout",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "openTime": "15:30 - 23:00",
     "hasShopeeDelivery": false,
@@ -15279,7 +15223,7 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "chill"
+      "craving"
     ],
     "openTime": "06:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -16127,7 +16071,8 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "craving"
+      "craving",
+      "snack"
     ],
     "openTime": "07:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -16181,7 +16126,8 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "craving"
+      "craving",
+      "snack"
     ],
     "openTime": "07:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -16293,7 +16239,8 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "craving"
+      "craving",
+      "snack"
     ],
     "openTime": "07:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -16461,7 +16408,8 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "craving"
+      "craving",
+      "snack"
     ],
     "openTime": "07:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -16631,7 +16579,8 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "craving"
+      "craving",
+      "snack"
     ],
     "openTime": "06:00 - 10:30, 16:00 - 21:00",
     "hasShopeeDelivery": false,
@@ -16687,7 +16636,8 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "craving"
+      "craving",
+      "snack"
     ],
     "openTime": "16:00 - 22:00",
     "hasShopeeDelivery": true,
@@ -17244,7 +17194,8 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "craving"
+      "craving",
+      "snack"
     ],
     "openTime": "07:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -17694,7 +17645,8 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "craving"
+      "craving",
+      "snack"
     ],
     "openTime": "06:00 - 10:30, 16:00 - 21:00",
     "hasShopeeDelivery": false,
@@ -17750,7 +17702,8 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "craving"
+      "craving",
+      "snack"
     ],
     "openTime": "06:00 - 10:30, 16:00 - 21:00",
     "hasShopeeDelivery": false,
@@ -18041,7 +17994,8 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "craving"
+      "craving",
+      "snack"
     ],
     "openTime": "06:00 - 10:30, 16:00 - 21:00",
     "hasShopeeDelivery": false,
@@ -18268,7 +18222,8 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "craving"
+      "craving",
+      "snack"
     ],
     "openTime": "07:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -18377,7 +18332,8 @@
       "#ĐặcSảnQuyNhơn"
     ],
     "moodIds": [
-      "craving"
+      "craving",
+      "snack"
     ],
     "openTime": "07:30 - 22:00",
     "hasShopeeDelivery": false,
@@ -18600,7 +18556,8 @@
     ],
     "moodIds": [
       "hangout",
-      "seafood"
+      "seafood",
+      "snack"
     ],
     "openTime": "14:30 - 22:30",
     "hasShopeeDelivery": false,
