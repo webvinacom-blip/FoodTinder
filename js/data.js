@@ -112,18 +112,6 @@ const MOOD_ATTRIBUTE_MATRIX = {
     spicy: -1.5,
     salty: -0.5
   },
-  // Mệt mỏi: cháo ấm, súp bổ dưỡng, bún cá thanh ngọt
-  tired: {
-    hot_soup: 2.2,
-    light: 2.0,
-    drinks: 1.0,
-    sweet: 0.6,
-    salty: 0.5,
-    sour: 0.4,
-    crunchy: 0.3,
-    heavy: -0.5,
-    spicy: -1.0
-  },
   // Viêm túi: bình dân, no bụng
   budget: {
     crunchy: 1.5,
@@ -166,11 +154,11 @@ const MOOD_ATTRIBUTE_MATRIX = {
 // Mô hình hóa xu hướng thực tế của cư dân Quy Nhơn
 const PRESEEDED_CROWD_WISDOM = {
   8: { craving: 42, stress: 35, hangout: 18 }, // Bánh xèo tôm nhảy Anh Vũ
-  12: { comfort: 55, tired: 38, refreshing: 40 }, // Bún cá sứa
+  12: { comfort: 55, refreshing: 40, craving: 30 }, // Bún cá sứa
   15: { sweet: 60, comfort: 45, refreshing: 30 }, // Chè Nhớ
   22: { stress: 48, snack: 52, craving: 25 }, // Mì cay sa tế
   35: { hangout: 50, snack: 45, craving: 30 }, // Ốc biển
-  40: { zen: 70, comfort: 50, tired: 30 }, // Quán chay Thiện Duyên
+  40: { zen: 70, comfort: 50, refreshing: 30 }, // Quán chay Thiện Duyên
   55: { refreshing: 58, date: 45, sweet: 35 }, // Surf Bar
   68: { sweet: 55, snack: 40, refreshing: 38 } // Trà sữa nướng
 };
@@ -5232,15 +5220,6 @@ const APP_DATA = {
       tags: ["#Ăn_chay", "#Thanh_tịnh", "#Lẩu_nấm", "#Tĩnh_tâm", "#An_lạc"]
     },
     {
-      id: "tired",
-      emoji: "😴",
-      label: "Mệt mỏi",
-      color: "#747D8C",
-      glow: "rgba(116, 125, 140, 0.35)",
-      desc: "Cần cháo ấm, súp bổ dưỡng hoặc món nước thanh nhẹ hồi sức",
-      tags: ["#Dễ_tiêu", "#Thanh_lọc", "#Cháo_súp", "#Nhẹ_bụng"]
-    },
-    {
       id: "budget",
       emoji: "💸",
       label: "Viêm túi",
@@ -5271,7 +5250,7 @@ const APP_DATA = {
 
     currentMoodId: "craving", // Default "Thèm ăn ngon"
 
-  // Quán Ăn Nổi Bật Tại Quy Nhơn đã cập nhật tâm trạng
+  // Quán Ăn Nổi Bật Tại Quy Nhơn đã cập nhật tâm trạng (12 moods)
   foods: [
     {
         "id": 45281,
@@ -5487,7 +5466,6 @@ const APP_DATA = {
             "refreshing",
             "budget",
             "comfort",
-            "tired",
             "seafood"
         ],
         "weather": [
@@ -5591,8 +5569,7 @@ const APP_DATA = {
         "lng": 109.23225459999999,
         "moodIds": [
             "celebrate",
-            "comfort",
-            "tired"
+            "comfort"
         ],
         "weather": [
             "sunny",
@@ -6101,7 +6078,6 @@ const APP_DATA = {
         "lat": 13.7736711,
         "lng": 109.2359077,
         "moodIds": [
-            "tired",
             "craving",
             "budget",
             "comfort",
@@ -6317,7 +6293,6 @@ const APP_DATA = {
             "comfort",
             "budget",
             "sweet",
-            "tired",
             "snack"
         ],
         "weather": [
@@ -8091,7 +8066,6 @@ const APP_DATA = {
         "lat": 13.7762511,
         "lng": 109.23233379999999,
         "moodIds": [
-            "tired",
             "budget",
             "comfort"
         ],
@@ -9244,8 +9218,7 @@ const APP_DATA = {
         "lat": 13.773330699999999,
         "lng": 109.22982999999999,
         "moodIds": [
-            "zen",
-            "tired"
+            "zen"
         ],
         "weather": [
             "sunny",
@@ -9562,7 +9535,6 @@ const APP_DATA = {
             "craving",
             "budget",
             "comfort",
-            "tired",
             "snack"
         ],
         "weather": [
@@ -10294,7 +10266,6 @@ const APP_DATA = {
             "refreshing",
             "budget",
             "comfort",
-            "tired",
             "seafood"
         ],
         "weather": [
@@ -10500,8 +10471,7 @@ const APP_DATA = {
         "lat": 13.7683863,
         "lng": 109.2201355,
         "moodIds": [
-            "zen",
-            "tired"
+            "zen"
         ],
         "weather": [
             "sunny",
@@ -11648,7 +11618,6 @@ const APP_DATA = {
             "hangout",
             "craving",
             "budget",
-            "tired",
             "seafood",
             "snack"
         ],
@@ -11862,7 +11831,6 @@ const APP_DATA = {
             "refreshing",
             "budget",
             "comfort",
-            "tired",
             "seafood"
         ],
         "weather": [
@@ -12072,7 +12040,6 @@ const APP_DATA = {
             "refreshing",
             "budget",
             "comfort",
-            "tired",
             "seafood"
         ],
         "weather": [
@@ -12177,7 +12144,6 @@ const APP_DATA = {
         "lng": 109.22233059999999,
         "moodIds": [
             "seafood",
-            "tired",
             "budget",
             "comfort"
         ],
@@ -12280,7 +12246,6 @@ const APP_DATA = {
         "lng": 109.21248,
         "moodIds": [
             "seafood",
-            "tired",
             "budget",
             "comfort"
         ],
@@ -12387,7 +12352,6 @@ const APP_DATA = {
             "refreshing",
             "budget",
             "comfort",
-            "tired",
             "seafood"
         ],
         "weather": [
@@ -12493,7 +12457,6 @@ const APP_DATA = {
             "refreshing",
             "budget",
             "comfort",
-            "tired",
             "seafood"
         ],
         "weather": [
@@ -12599,7 +12562,6 @@ const APP_DATA = {
             "refreshing",
             "budget",
             "comfort",
-            "tired",
             "seafood"
         ],
         "weather": [
@@ -12805,7 +12767,6 @@ const APP_DATA = {
         "lat": 13.765854399999998,
         "lng": 109.219044,
         "moodIds": [
-            "tired",
             "budget",
             "comfort"
         ],
@@ -12912,7 +12873,6 @@ const APP_DATA = {
             "refreshing",
             "budget",
             "craving",
-            "tired",
             "seafood"
         ],
         "weather": [
@@ -13538,7 +13498,6 @@ const APP_DATA = {
             "craving",
             "budget",
             "comfort",
-            "tired",
             "snack"
         ],
         "weather": [
@@ -13643,7 +13602,6 @@ const APP_DATA = {
             "craving",
             "budget",
             "comfort",
-            "tired",
             "seafood",
             "snack"
         ],
@@ -13751,7 +13709,6 @@ const APP_DATA = {
             "craving",
             "budget",
             "comfort",
-            "tired",
             "snack"
         ],
         "weather": [
@@ -13852,7 +13809,6 @@ const APP_DATA = {
         "lat": 13.774114899999999,
         "lng": 109.2242361,
         "moodIds": [
-            "tired",
             "craving",
             "budget",
             "comfort",
@@ -13956,8 +13912,7 @@ const APP_DATA = {
         "lat": 13.7682658,
         "lng": 109.21724979999999,
         "moodIds": [
-            "zen",
-            "tired"
+            "zen"
         ],
         "weather": [
             "sunny",
@@ -14059,7 +14014,6 @@ const APP_DATA = {
         "lat": 13.7702564,
         "lng": 109.22910189999999,
         "moodIds": [
-            "tired",
             "craving",
             "budget",
             "comfort",
@@ -14265,8 +14219,7 @@ const APP_DATA = {
         "lat": 13.764219599999999,
         "lng": 109.2164241,
         "moodIds": [
-            "zen",
-            "tired"
+            "zen"
         ],
         "weather": [
             "sunny",
@@ -14469,7 +14422,6 @@ const APP_DATA = {
         "lng": 109.2304601,
         "moodIds": [
             "sweet",
-            "tired",
             "refreshing"
         ],
         "weather": [
@@ -14779,8 +14731,7 @@ const APP_DATA = {
         "lat": 13.7623456,
         "lng": 109.2167798,
         "moodIds": [
-            "zen",
-            "tired"
+            "zen"
         ],
         "weather": [
             "sunny",
@@ -14985,7 +14936,6 @@ const APP_DATA = {
             "celebrate",
             "refreshing",
             "comfort",
-            "tired",
             "seafood"
         ],
         "weather": [
@@ -15739,7 +15689,6 @@ const APP_DATA = {
             "refreshing",
             "budget",
             "sweet",
-            "tired",
             "snack"
         ],
         "weather": [
@@ -15843,7 +15792,6 @@ const APP_DATA = {
             "refreshing",
             "budget",
             "sweet",
-            "tired",
             "snack"
         ],
         "weather": [
@@ -15947,7 +15895,6 @@ const APP_DATA = {
             "refreshing",
             "budget",
             "sweet",
-            "tired",
             "snack"
         ],
         "weather": [

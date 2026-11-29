@@ -1272,12 +1272,6 @@ class FoodApp {
         return /view biển|lãng mạn|rooftop|steak|pizza|sushi|bờ biển|acoustic|sang trọng|chill/.test(allText);
       }
 
-      case 'tired': { // Mệt mỏi: cháo ấm, súp, bún cá nước trong, thanh đạm
-        const isLight = /cháo|súp|bánh canh|bún riêu|bún cá|bún sứa|phở|chay|thanh đạm|nước dừa/.test(allText);
-        const isHeavy = /nướng than|bbq|chiên giòn|lẩu cay|quán nhậu/.test(name);
-        return isLight && !isHeavy;
-      }
-
       case 'comfort': { // Cần vỗ về: món nước nóng hổi, bún bò, cháo, chè ấm, súp
         return /bánh canh|bún bò|cháo|chè|súp|hủ tiếu|phở|ấm áp|béo|nóng hổi/.test(allText);
       }
@@ -1821,8 +1815,6 @@ class FoodApp {
       suggestion = 'hôm nay lên kèo lai rai, gọi đĩa nem nướng, mực nướng xì xèo cùng bạn bè thôi!';
     } else if (moodId === 'refreshing') {
       suggestion = 'ngày oi bức cần giải nhiệt cấp tốc, làm ly trà trái cây mát lạnh hay trái dừa ngọt lịm nhé!';
-    } else if (moodId === 'tired') {
-      suggestion = 'làm việc vất vả rồi, nạp lại năng lượng bằng bát súp bổ dưỡng hay món nước thanh đạm nhé!';
     } else if (moodId === 'budget') {
       suggestion = 'hôm nay ăn gì vừa ngon - bổ - rẻ chuẩn tiêu chí sinh viên nhỉ?';
     } else if (moodId === 'celebrate') {
