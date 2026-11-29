@@ -584,7 +584,8 @@ class GroceryManager {
     this.activeFlavorFilter = 'all';
     this.searchQuery = '';
     this.activeStoreId = null;
-    this.selectedStoreItems = {}; // { [storeId]: { [itemId]: quantity } }
+    this.focusedItemId = null;
+    this.recentlyViewedStoreIds = [];
     this.wishlistStores = [];
     this.stores = SNACK_STORES;
     this.loadWishlist();
@@ -744,53 +745,7 @@ class GroceryManager {
     this.renderMiddleView();
   }
 
-  // ── GIỎ CHỌN MÓN THEO CỬA HÀNG ──
-  getStoreSelectedItems(storeId) {
-    return this.selectedStoreItems[storeId] || {};
-  }
-
-  toggleItemSelection(storeId, itemId) {
-    if (!this.selectedStoreItems[storeId]) {
-      this.selectedStoreItems[storeId] = {};
-    }
-    const currentQty = this.selectedStoreItems[storeId][itemId] || 0;
-    if (currentQty > 0) {
-      delete this.selectedStoreItems[storeId][itemId];
-    } else {
-      this.selectedStoreItems[storeId][itemId] = 1;
-    }
-    this.updateStoreModalFooter(storeId);
-    this.renderStoreModalItemList(storeId);
-    this.renderRightSidebar();
-  }
-
-  changeItemQuantity(storeId, itemId, delta) {
-    if (!this.selectedStoreItems[storeId]) {
-      this.selectedStoreItems[storeId] = {};
-    }
-    const currentQty = this.selectedStoreItems[storeId][itemId] || 0;
-    const newQty = Math.max(0, currentQty + delta);
-    if (newQty === 0) {
-      delete this.selectedStoreItems[storeId][itemId];
-    } else {
-      this.selectedStoreItems[storeId][itemId] = newQty;
-    }
-    this.updateStoreModalFooter(storeId);
-    this.renderStoreModalItemList(storeId);
-    this.renderRightSidebar();
-  }
-
-  clearStoreSelection(storeId) {
-    if (this.selectedStoreItems[storeId]) {
-      delete this.selectedStoreItems[storeId];
-    }
-    this.updateStoreModalFooter(storeId);
-    this.renderStoreModalItemList(storeId);
-    this.renderRightSidebar();
-    this.showToast('Đã xóa danh sách món chọn của tiệm này');
-  }
-
-  // ── LIÊN KẾT AFFILIATE / TIẾP THỊ LIÊN KẾT CỬA HÀNG ──
+  // ── LIÊN KẾT TIẾP THỊ VÀ ĐIỀU HƯỚNG SHOPEE ──
   getStoreOrderUrl(store, placement = 'grocery_store_modal') {
     if (!store) return 'https://shopee.vn';
 
@@ -812,28 +767,77 @@ class GroceryManager {
     return `https://shopee.vn/search?keyword=${encodeURIComponent(store.name)}`;
   }
 
-  orderFromStore(storeId) {
+  getItemOrderUrl(store, item, placement = 'snack_item_direct') {
+    if (!store && !item) return 'https://shopee.vn';
+
+    // 1. Link affiliate riêng của món (nếu có)
+    if (item && item.affiliateUrl && item.affiliateUrl.trim().startsWith('http')) {
+      const affUrl = item.affiliateUrl.trim();
+      const sep = affUrl.includes('?') ? '&' : '?';
+      return `${affUrl}${sep}sub_id1=foodfinder_web&sub_id2=${encodeURIComponent(placement)}&sub_id4=${encodeURIComponent(store ? store.id + '_' + item.id : item.id)}`;
+    }
+
+    // 2. Link sản phẩm gốc của món (externalUrl)
+    if (item && item.externalUrl && item.externalUrl.trim().startsWith('http')) {
+      const extUrl = item.externalUrl.trim();
+      const sep = extUrl.includes('?') ? '&' : '?';
+      return `${extUrl}${sep}utm_source=an_17349300470&utm_medium=affiliates&sub_id1=foodfinder_web&sub_id2=${encodeURIComponent(placement)}&sub_id4=${encodeURIComponent(store ? store.id + '_' + item.id : item.id)}`;
+    }
+
+    // 3. Nếu món chưa có link riêng nhưng shop có link
+    if (store && (store.affiliateUrl || store.externalUrl)) {
+      return this.getStoreOrderUrl(store, placement);
+    }
+
+    // 4. Fallback an toàn: Tìm kiếm tên tiệm + món trên Shopee
+    const searchKeyword = `${store ? store.name : ''} ${item ? item.name : ''}`.trim();
+    return `https://shopee.vn/search?keyword=${encodeURIComponent(searchKeyword)}`;
+  }
+
+  orderFromStore(storeId, placement = 'snack_store_button') {
     const store = this.stores.find(s => s.id === storeId);
     if (!store) return;
 
-    const selectedMap = this.getStoreSelectedItems(storeId);
-    const selectedItemIds = Object.keys(selectedMap);
-
-    let toastMsg = `🛵 Đang mở gian hàng ${store.name} trên Shopee!`;
-    if (selectedItemIds.length > 0) {
-      toastMsg = `🛵 Mở ${store.name} để đặt ${selectedItemIds.length} món ăn vặt đã chọn!`;
-    }
-    this.showToast(toastMsg);
-
-    const targetUrl = this.getStoreOrderUrl(store, 'grocery_store_modal');
-    window.open(targetUrl, '_blank');
+    this.showToast(`🛵 Đang mở gian hàng ${store.name} trên Shopee!`);
+    const targetUrl = this.getStoreOrderUrl(store, placement);
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
   }
 
-  // ── MODAL CHI TIẾT CỬA HÀNG (STORE MODAL) ──
-  openStoreModal(storeId) {
+  openItemExternal(storeId, itemId, event = null) {
+    if (event && typeof event.stopPropagation === 'function') {
+      event.stopPropagation();
+    }
+    const store = this.stores.find(s => s.id === storeId);
+    if (!store) return;
+    const item = store.items.find(i => i.id === itemId);
+    if (!item) return;
+
+    this.showToast(`🛵 Đang mở món "${item.name}" trên Shopee!`);
+    const targetUrl = this.getItemOrderUrl(store, item, 'snack_item_click');
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+  }
+
+  focusStoreItem(storeId, itemId) {
+    if (this.focusedItemId === itemId) {
+      this.focusedItemId = null;
+    } else {
+      this.focusedItemId = itemId;
+    }
+    this.renderStoreModalItemList(storeId);
+    this.updateStoreModalFooter(storeId);
+  }
+
+  // ── MODAL CHI TIẾT CỬA HÀNG ĂN VẶT (STORE MODAL) ──
+  openStoreModal(storeId, initialItemId = null) {
     const store = this.stores.find(s => s.id === storeId);
     if (!store) return;
     this.activeStoreId = storeId;
+    this.focusedItemId = initialItemId || null;
+
+    // Ghi nhận tiệm vừa xem
+    if (!this.recentlyViewedStoreIds) this.recentlyViewedStoreIds = [];
+    this.recentlyViewedStoreIds = [storeId, ...this.recentlyViewedStoreIds.filter(id => id !== storeId)].slice(0, 5);
+    this.renderRightSidebar();
 
     const modal = document.getElementById('snack-store-modal');
     const content = document.getElementById('snack-store-modal-content');
@@ -875,11 +879,11 @@ class GroceryManager {
         </div>
       </div>
 
-      <!-- Voucher Promo Strip -->
+      <!-- Promo & Shopee Note Strip -->
       <div class="bg-amber-50/90 border-b border-amber-200/80 px-4 py-2.5 flex items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2 text-xs text-amber-900 font-bold min-w-0 truncate">
-          <span>🎟️</span>
-          <span class="truncate">Mẹo gom đơn: Chọn từ 2-3 món cùng tiệm này để nhận Freeship Xtra & mã giảm giá từ shop!</span>
+          <span>🛍️</span>
+          <span class="truncate">Gian hàng chính thức trên Shopee • Giá bán, flash sale và voucher do Shopee & shop áp dụng trực tiếp</span>
         </div>
         <button onclick="window.groceryManager.toggleStoreWishlist('${store.id}')"
           class="text-xs font-bold px-2.5 py-1 rounded-lg transition active:scale-95 cursor-pointer shrink-0 ${
@@ -896,7 +900,7 @@ class GroceryManager {
         <!-- Rendered by renderStoreModalItemList -->
       </div>
 
-      <!-- Sticky Bottom Action Footer (Tạm tính & Đặt hàng) -->
+      <!-- Clean Action Footer -->
       <div class="p-3.5 sm:p-4 bg-white border-t border-stone-200 shrink-0 shadow-lg" id="snack-store-modal-footer">
         <!-- Rendered by updateStoreModalFooter -->
       </div>
@@ -919,6 +923,7 @@ class GroceryManager {
     if (sheet) sheet.classList.add('translate-y-full');
     setTimeout(() => modal.classList.add('hidden'), 250);
     this.activeStoreId = null;
+    this.focusedItemId = null;
   }
 
   renderStoreModalItemList(storeId) {
@@ -928,80 +933,66 @@ class GroceryManager {
     const store = this.stores.find(s => s.id === storeId);
     if (!store) return;
 
-    const selectedMap = this.getStoreSelectedItems(storeId);
-
     container.innerHTML = `
       <div class="flex items-center justify-between mb-2">
         <h4 class="font-black text-xs sm:text-sm text-stone-800 uppercase tracking-wider flex items-center gap-1.5">
-          <span>🍿 Danh sách món ăn vặt của tiệm</span>
+          <span>🍿 Danh sách món ăn vặt tiêu biểu</span>
           <span class="text-stone-400 font-normal">(${store.items.length} món)</span>
         </h4>
-        <span class="text-[11px] text-stone-500">Tick chọn món để xem tổng tạm tính</span>
+        <span class="text-[11px] text-stone-500">Bấm món để xem hoặc mở thẳng Shopee</span>
       </div>
 
       <div class="space-y-2.5">
         ${store.items.map(item => {
-          const qty = selectedMap[item.id] || 0;
-          const isSelected = qty > 0;
+          const isFocused = this.focusedItemId === item.id;
 
           return `
-            <div class="flex items-center gap-3 p-3 rounded-2xl border transition-all ${
-              isSelected
-                ? 'bg-orange-50/70 border-orange-300 ring-1 ring-orange-400/30 shadow-xs'
-                : 'bg-white border-stone-200/90 hover:border-stone-300'
-            }">
-              <!-- Checkbox -->
-              <button onclick="window.groceryManager.toggleItemSelection('${store.id}', '${item.id}')"
-                class="w-6 h-6 rounded-lg flex items-center justify-center transition shrink-0 cursor-pointer ${
-                  isSelected ? 'bg-[#EE4D2D] text-white shadow-xs' : 'border-2 border-stone-300 hover:border-stone-400 bg-white'
-                }">
-                ${isSelected ? '✓' : ''}
-              </button>
-
-              <!-- Image -->
+            <div onclick="window.groceryManager.focusStoreItem('${store.id}', '${item.id}')"
+              class="flex items-center gap-3 p-3 rounded-2xl border transition-all cursor-pointer select-none ${
+                isFocused
+                  ? 'bg-orange-50/80 border-orange-400 ring-2 ring-orange-300/60 shadow-xs'
+                  : 'bg-white border-stone-200/90 hover:border-orange-300 hover:bg-stone-50/70'
+              }">
+              
+              <!-- Thumbnail Image -->
               <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden bg-stone-100 shrink-0 relative">
                 <img src="${item.image}" alt="${item.name}" class="w-full h-full object-cover" />
-                ${item.discount ? `
-                  <span class="absolute top-1 left-1 px-1.5 py-0.2 bg-rose-600 text-white rounded text-[8.5px] font-black">
-                    ${item.discount}
+                ${isFocused ? `
+                  <span class="absolute top-1 left-1 px-1.5 py-0.5 bg-orange-600 text-white rounded text-[8.5px] font-black">
+                    Đang chọn
                   </span>
                 ` : ''}
               </div>
 
-              <!-- Info -->
+              <!-- Item Info (Không hiển thị giá tĩnh hay % giảm giá) -->
               <div class="flex-1 min-w-0">
                 <div class="flex items-start justify-between gap-1">
-                  <h5 class="font-extrabold text-xs sm:text-sm text-stone-900 leading-snug line-clamp-2">${item.name}</h5>
+                  <h5 class="font-extrabold text-xs sm:text-sm text-stone-900 leading-snug line-clamp-2 ${
+                    isFocused ? 'text-[#EE4D2D]' : ''
+                  }">${item.name}</h5>
                 </div>
                 <div class="flex items-center gap-2 mt-1 text-[11px] text-stone-500 flex-wrap">
                   <span class="bg-stone-100 px-2 py-0.5 rounded-md font-bold text-stone-700">📦 ${item.spec}</span>
-                  <span class="truncate">✨ ${item.flavor}</span>
+                  <span class="text-stone-600 truncate">✨ ${item.flavor}</span>
                 </div>
-                <div class="flex items-center justify-between mt-2">
-                  <div class="flex items-baseline gap-1.5">
-                    <span class="text-xs sm:text-sm font-black text-rose-600">${item.price.toLocaleString('vi-VN')}đ</span>
-                    ${item.originalPrice ? `<span class="text-[10.5px] text-stone-400 line-through">${item.originalPrice}</span>` : ''}
+                <div class="flex items-center justify-between mt-2 pt-1">
+                  <div class="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+                    ${(item.tags || []).slice(0, 3).map(t => `
+                      <span class="text-[10px] px-2 py-0.5 rounded-md bg-stone-100 text-stone-600 font-medium whitespace-nowrap">
+                        ${t}
+                      </span>
+                    `).join('')}
                   </div>
 
-                  <!-- Quantity Controls -->
-                  ${isSelected ? `
-                    <div class="flex items-center gap-1.5 bg-white border border-orange-200 rounded-xl p-0.5 shadow-2xs">
-                      <button onclick="window.groceryManager.changeItemQuantity('${store.id}', '${item.id}', -1)"
-                        class="w-6 h-6 rounded-lg bg-orange-100 hover:bg-orange-200 text-orange-900 font-black text-xs flex items-center justify-center transition active:scale-90 cursor-pointer">
-                        -
-                      </button>
-                      <span class="w-6 text-center text-xs font-black text-stone-800">${qty}</span>
-                      <button onclick="window.groceryManager.changeItemQuantity('${store.id}', '${item.id}', 1)"
-                        class="w-6 h-6 rounded-lg bg-[#EE4D2D] hover:bg-orange-600 text-white font-black text-xs flex items-center justify-center transition active:scale-90 cursor-pointer">
-                        +
-                      </button>
-                    </div>
-                  ` : `
-                    <button onclick="window.groceryManager.toggleItemSelection('${store.id}', '${item.id}')"
-                      class="px-2.5 py-1 bg-stone-100 hover:bg-orange-100 text-stone-700 hover:text-orange-700 rounded-xl font-bold text-[11px] transition active:scale-95 cursor-pointer">
-                      + Chọn món
-                    </button>
-                  `}
+                  <!-- Direct Open Link for this Item -->
+                  <button onclick="window.groceryManager.openItemExternal('${store.id}', '${item.id}', event)"
+                    class="px-2.5 py-1 text-[11px] font-bold rounded-xl transition active:scale-95 cursor-pointer shrink-0 ${
+                      isFocused
+                        ? 'bg-[#EE4D2D] text-white shadow-xs hover:bg-orange-600'
+                        : 'bg-orange-50 text-[#EE4D2D] hover:bg-orange-100 border border-orange-200/80'
+                    }">
+                    Xem món trên Shopee ↗
+                  </button>
                 </div>
               </div>
             </div>
@@ -1018,59 +1009,69 @@ class GroceryManager {
     const store = this.stores.find(s => s.id === storeId);
     if (!store) return;
 
-    const selectedMap = this.getStoreSelectedItems(storeId);
-    const selectedItemIds = Object.keys(selectedMap);
+    const focusedItem = this.focusedItemId
+      ? store.items.find(i => i.id === this.focusedItemId)
+      : null;
 
-    let totalPrice = 0;
-    let totalItemsCount = 0;
-    const selectedSummaries = [];
-
-    selectedItemIds.forEach(itemId => {
-      const item = store.items.find(i => i.id === itemId);
-      const qty = selectedMap[itemId] || 0;
-      if (item && qty > 0) {
-        totalPrice += item.price * qty;
-        totalItemsCount += qty;
-        selectedSummaries.push(`${item.name} (x${qty})`);
-      }
-    });
-
-    const hasSelection = totalItemsCount > 0;
-
-    footer.innerHTML = `
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <!-- Subtotal calculation -->
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-bold text-stone-500">
-              ${hasSelection ? `Đã chọn ${totalItemsCount} món:` : 'Chưa chọn món nào:'}
-            </span>
-            <span class="text-sm sm:text-base font-black text-rose-600">
-              ${totalPrice > 0 ? totalPrice.toLocaleString('vi-VN') + 'đ' : '0đ'}
-            </span>
-            ${hasSelection ? `
-              <button onclick="window.groceryManager.clearStoreSelection('${store.id}')"
-                class="text-[10.5px] font-bold text-stone-400 hover:text-rose-600 transition underline cursor-pointer ml-1">
-                Xóa chọn
+    if (focusedItem) {
+      footer.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-black uppercase tracking-wider bg-orange-100 text-orange-900 px-2 py-0.5 rounded-md">
+                👉 Món đang quan tâm
+              </span>
+              <button onclick="window.groceryManager.focusStoreItem('${store.id}', '${focusedItem.id}')"
+                class="text-[11px] font-bold text-stone-400 hover:text-stone-700 transition underline cursor-pointer">
+                Bỏ chọn món
               </button>
-            ` : ''}
+            </div>
+            <h5 class="text-xs sm:text-sm font-extrabold text-stone-900 truncate mt-1">
+              ${focusedItem.name}
+            </h5>
+            <p class="text-[11px] text-stone-500 truncate mt-0.5">
+              ${focusedItem.spec} • Mở Shopee để xem giá bán cập nhật & voucher của tiệm
+            </p>
           </div>
-          <div class="text-[11px] text-stone-500 truncate max-w-sm mt-0.5">
-            ${hasSelection ? selectedSummaries.join(' • ') : 'Tick chọn món ăn vặt ở trên để gom đơn cùng tiệm'}
-          </div>
-        </div>
 
-        <!-- Order Action Button -->
-        <div class="flex items-center gap-2 shrink-0">
-          <button onclick="window.groceryManager.orderFromStore('${store.id}')"
-            class="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-[#EE4D2D] to-orange-500 hover:from-[#D73211] hover:to-orange-600 text-white rounded-2xl font-black text-xs sm:text-sm shadow-md shadow-orange-300 flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer">
-            <span>🛒</span>
-            <span>${hasSelection ? 'MỞ GIAN HÀNG SHOPEE ĐẶT MÓN' : 'GHÉ TIỆM TRÊN SHOPEE'}</span>
-            <span>↗</span>
-          </button>
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="window.groceryManager.orderFromStore('${store.id}')"
+              class="px-3.5 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl font-bold text-xs transition cursor-pointer">
+              Ghé toàn bộ shop
+            </button>
+            <button onclick="window.groceryManager.openItemExternal('${store.id}', '${focusedItem.id}')"
+              class="w-full sm:w-auto px-5 py-2.5 bg-gradient-to-r from-[#EE4D2D] to-orange-500 hover:from-[#D73211] hover:to-orange-600 text-white rounded-xl font-black text-xs sm:text-sm shadow-md shadow-orange-300 flex items-center justify-center gap-1.5 transition active:scale-98 cursor-pointer">
+              <span>🛒</span>
+              <span>XEM MÓN NÀY TRÊN SHOPEE</span>
+              <span>↗</span>
+            </button>
+          </div>
         </div>
-      </div>
-    `;
+      `;
+    } else {
+      footer.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 text-xs font-black text-stone-800">
+              <span>🏪</span>
+              <span class="truncate">Gian hàng chính thức: ${store.name}</span>
+            </div>
+            <p class="text-[11px] text-stone-500 truncate mt-0.5">
+              Ghé shop để xem giá mới nhất, áp dụng mã Freeship Xtra & đặt món trực tiếp tại shop!
+            </p>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button onclick="window.groceryManager.orderFromStore('${store.id}')"
+              class="w-full sm:w-auto px-6 py-3 bg-gradient-to-r from-[#EE4D2D] to-orange-500 hover:from-[#D73211] hover:to-orange-600 text-white rounded-2xl font-black text-xs sm:text-sm shadow-md shadow-orange-300 flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer">
+              <span>🛒</span>
+              <span>MỞ GIAN HÀNG SHOPEE ĐẶT MÓN</span>
+              <span>↗</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
   }
 
   // ── 6. GIAO DIỆN CHÍNH (CỘT GIỮA THEO CỬA HÀNG ĂN VẶT) ──
@@ -1206,8 +1207,6 @@ class GroceryManager {
           <div class="grid grid-cols-1 gap-5">
             ${filteredStores.map(store => {
               const isWishlisted = this.isStoreWishlisted(store.id);
-              const selectedMap = this.getStoreSelectedItems(store.id);
-              const selectedCount = Object.keys(selectedMap).length;
 
               // Chọn ra 3-4 món tiêu biểu hiển thị trên thẻ
               // Ưu tiên món có isMatched đưa lên đầu
@@ -1257,7 +1256,7 @@ class GroceryManager {
                     </div>
                   </div>
 
-                  <!-- Store Snacks Preview Grid (3-4 món tiêu biểu) -->
+                  <!-- Store Snacks Preview Grid (3-4 món tiêu biểu, không gắn giá tĩnh) -->
                   <div class="p-4 sm:p-5">
                     <div class="flex items-center justify-between mb-2.5">
                       <span class="text-xs font-black text-stone-700 uppercase tracking-wider flex items-center gap-1.5">
@@ -1273,7 +1272,7 @@ class GroceryManager {
 
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       ${sortedPreviewItems.map(item => `
-                        <div onclick="window.groceryManager.openStoreModal('${store.id}')"
+                        <div onclick="window.groceryManager.openStoreModal('${store.id}', '${item.id}')"
                           class="rounded-2xl border p-2.5 transition-all cursor-pointer group flex flex-col justify-between ${
                             item.isMatched
                               ? 'bg-orange-50/60 border-orange-300 ring-1 ring-orange-400/30 shadow-xs'
@@ -1286,11 +1285,7 @@ class GroceryManager {
                                 <span class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-orange-600 text-white text-[8.5px] font-black shadow-xs">
                                   ✨ Khớp món
                                 </span>
-                              ` : (item.discount ? `
-                                <span class="absolute top-1 left-1 px-1.5 py-0.2 rounded bg-rose-600 text-white text-[8.5px] font-black">
-                                  ${item.discount}
-                                </span>
-                              ` : '')}
+                              ` : ''}
                             </div>
                             <h5 class="font-extrabold text-[11.5px] text-stone-900 line-clamp-2 leading-snug group-hover:text-[#EE4D2D] transition-colors">
                               ${item.name}
@@ -1299,8 +1294,8 @@ class GroceryManager {
                           </div>
 
                           <div class="flex items-center justify-between mt-2 pt-1 border-t border-stone-200/60">
-                            <span class="text-xs font-black text-rose-600">${item.price.toLocaleString('vi-VN')}đ</span>
-                            <span class="text-[10px] text-[#EE4D2D] font-bold group-hover:translate-x-0.5 transition-transform">+ Chọn</span>
+                            <span class="text-[10.5px] text-stone-500 font-medium truncate">✨ ${item.flavor ? item.flavor.slice(0, 16) + '...' : 'Đặc sản'}</span>
+                            <span class="text-[10.5px] text-[#EE4D2D] font-bold group-hover:translate-x-0.5 transition-transform">Xem món →</span>
                           </div>
                         </div>
                       `).join('')}
@@ -1320,14 +1315,13 @@ class GroceryManager {
 
                     <div class="flex items-center gap-2 self-end sm:self-auto shrink-0 w-full sm:w-auto">
                       <button onclick="window.groceryManager.orderFromStore('${store.id}')"
-                        class="px-3.5 py-2 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl font-bold text-xs transition cursor-pointer shrink-0"
+                        class="px-3.5 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl font-bold text-xs transition cursor-pointer shrink-0"
                         title="Mở gian hàng Shopee của tiệm">
                         Ghé shop ↗
                       </button>
                       <button onclick="window.groceryManager.openStoreModal('${store.id}')"
                         class="flex-1 sm:flex-none px-5 py-2.5 bg-gradient-to-r from-[#EE4D2D] to-orange-500 hover:from-[#D73211] hover:to-orange-600 text-white rounded-xl font-black text-xs sm:text-sm shadow-md shadow-orange-300 flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer">
-                        <span>🛒 Xem tiệm & Chọn món (${store.items.length})</span>
-                        ${selectedCount > 0 ? `<span class="px-1.5 py-0.2 rounded-full bg-white text-[#EE4D2D] text-[10px] font-black">${selectedCount} đã chọn</span>` : ''}
+                        <span>🛒 Xem tiệm & Món ngon (${store.items.length})</span>
                       </button>
                     </div>
                   </div>
@@ -1384,90 +1378,83 @@ class GroceryManager {
     `;
   }
 
-  // ── 8. SIDEBAR PHẢI (DANH SÁCH ĐÃ LƯU & SHOP ĂN VẶT NỔI BẬT) ──
+  // ── 8. SIDEBAR PHẢI (TIỆM QUAN TÂM & MẸO SĂN ĂN VẶT) ──
   renderRightSidebar() {
     const sidebar = document.getElementById('grocery-cart-sidebar');
     if (!sidebar) return;
 
-    // Tổng hợp các món người dùng đã tick chọn ở các tiệm
-    const allSelectedStores = [];
-    Object.keys(this.selectedStoreItems).forEach(storeId => {
-      const store = this.stores.find(s => s.id === storeId);
-      const itemsMap = this.selectedStoreItems[storeId];
-      if (store && itemsMap) {
-        const selectedItems = [];
-        let storeSubtotal = 0;
-        Object.keys(itemsMap).forEach(itemId => {
-          const it = store.items.find(i => i.id === itemId);
-          const q = itemsMap[itemId];
-          if (it && q > 0) {
-            selectedItems.push({ ...it, qty: q });
-            storeSubtotal += it.price * q;
-          }
-        });
-        if (selectedItems.length > 0) {
-          allSelectedStores.push({
-            store,
-            selectedItems,
-            storeSubtotal
-          });
-        }
-      }
-    });
+    // Danh sách tiệm đã lưu hoặc vừa xem
+    const savedStoreIds = this.wishlistStores || [];
+    const recentIds = (this.recentlyViewedStoreIds || []).filter(id => !savedStoreIds.includes(id));
+    const interestingStoreIds = [...savedStoreIds, ...recentIds];
+    const interestingStores = interestingStoreIds
+      .map(id => this.stores.find(s => s.id === id))
+      .filter(Boolean);
 
     sidebar.innerHTML = `
       <div class="p-4 border-b border-stone-100 flex items-center justify-between shrink-0">
         <div class="flex items-center gap-1.5">
-          <span class="text-base">🧺</span>
-          <h4 class="font-black text-xs sm:text-sm text-stone-900">Món Ăn Vặt Đã Chọn</h4>
+          <span class="text-base">❤️</span>
+          <h4 class="font-black text-xs sm:text-sm text-stone-900">Tiệm Bạn Quan Tâm</h4>
         </div>
         <span class="text-[10.5px] bg-orange-100 text-[#EE4D2D] font-extrabold px-2 py-0.5 rounded-full">
-          ${allSelectedStores.length} tiệm
+          ${interestingStores.length} tiệm
         </span>
       </div>
 
-      <!-- Scrollable selected snacks by store -->
+      <!-- Scrollable content -->
       <div class="p-3.5 overflow-y-auto space-y-3.5 flex-1 scrollbar-none">
-        ${allSelectedStores.length === 0 ? `
-          <div class="text-center py-6 px-3 bg-stone-50 rounded-2xl border border-dashed border-stone-200 space-y-2">
-            <span class="text-3xl block">🍿</span>
-            <p class="text-xs font-bold text-stone-700">Chưa chọn món ăn vặt nào</p>
+        ${interestingStores.length === 0 ? `
+          <div class="text-center py-5 px-3 bg-stone-50 rounded-2xl border border-dashed border-stone-200 space-y-1.5">
+            <span class="text-2xl block">🏪</span>
+            <p class="text-xs font-bold text-stone-700">Chưa lưu tiệm ăn vặt nào</p>
             <p class="text-[11px] text-stone-400 leading-relaxed">
-              Bấm vào từng cửa hàng để tick chọn khô gà, hạt điều, bánh tráng và gom đơn theo tiệm.
+              Bấm biểu tượng 🤍 trên các tiệm đồ ăn vặt bạn thích để lưu lại và ghé shop nhanh nhé!
             </p>
           </div>
         ` : `
-          <div class="space-y-3">
-            ${allSelectedStores.map(({ store, selectedItems, storeSubtotal }) => `
-              <div class="p-3 bg-stone-50 rounded-2xl border border-stone-200/90 space-y-2.5">
-                <div class="flex items-center justify-between border-b border-stone-200/60 pb-1.5">
-                  <h5 class="font-extrabold text-xs text-stone-900 truncate">${store.name}</h5>
-                  <span class="text-xs font-black text-rose-600">${storeSubtotal.toLocaleString('vi-VN')}đ</span>
+          <div class="space-y-2">
+            ${interestingStores.slice(0, 4).map(store => `
+              <div class="p-2.5 bg-stone-50/80 rounded-2xl border border-stone-200/90 hover:border-orange-300 transition-all flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0 cursor-pointer flex-1" onclick="window.groceryManager.openStoreModal('${store.id}')">
+                  <img src="${store.avatar}" alt="${store.name}" class="w-9 h-9 rounded-xl object-cover shrink-0" />
+                  <div class="min-w-0">
+                    <h5 class="font-extrabold text-xs text-stone-900 truncate">${store.name}</h5>
+                    <p class="text-[10px] text-stone-500 truncate">⭐ ${store.rating} • ${store.items.length} món tiêu biểu</p>
+                  </div>
                 </div>
-                <div class="space-y-1.5">
-                  ${selectedItems.map(it => `
-                    <div class="flex items-center justify-between text-[11px] text-stone-600">
-                      <span class="truncate max-w-[170px]">• ${it.name} <strong class="text-stone-800">x${it.qty}</strong></span>
-                      <span class="font-bold">${(it.price * it.qty).toLocaleString('vi-VN')}đ</span>
-                    </div>
-                  `).join('')}
-                </div>
-                <div class="pt-1.5 flex items-center justify-between gap-1.5">
-                  <button onclick="window.groceryManager.openStoreModal('${store.id}')"
-                    class="text-[10px] font-bold text-stone-500 hover:text-stone-800 underline cursor-pointer">
-                    Sửa món
-                  </button>
-                  <button onclick="window.groceryManager.orderFromStore('${store.id}')"
-                    class="px-2.5 py-1 bg-[#EE4D2D] hover:bg-orange-600 text-white rounded-lg text-[10.5px] font-black transition active:scale-95 cursor-pointer">
-                    Đặt tiệm này ↗
-                  </button>
-                </div>
+                <button onclick="window.groceryManager.orderFromStore('${store.id}')"
+                  class="px-2.5 py-1.5 bg-[#EE4D2D] hover:bg-orange-600 text-white rounded-xl text-[10.5px] font-black transition active:scale-95 shrink-0 cursor-pointer">
+                  Ghé shop ↗
+                </button>
               </div>
             `).join('')}
           </div>
         `}
 
-        <!-- Top Cửa Hàng Yêu Thích -->
+        <!-- Mẹo gom đơn & giá chuẩn Shopee -->
+        <div class="p-3.5 bg-orange-50/80 rounded-2xl border border-orange-200/80 space-y-2">
+          <div class="flex items-center gap-1.5 text-xs font-black text-orange-950">
+            <span>💡</span>
+            <span>Mẹo Săn Ăn Vặt Tiết Kiệm</span>
+          </div>
+          <ul class="text-[11px] text-orange-900/90 space-y-1.5 leading-relaxed">
+            <li class="flex items-start gap-1.5">
+              <span>🚚</span>
+              <span><strong>Gom nhiều món cùng 1 tiệm:</strong> Chỉ tính 1 kiện hàng và dễ đạt hạn mức Freeship Xtra.</span>
+            </li>
+            <li class="flex items-start gap-1.5">
+              <span>🎟️</span>
+              <span><strong>Lưu voucher shop:</strong> Bấm "Lưu" mã giảm giá ngay trang chủ shop trước khi ấn mua hàng.</span>
+            </li>
+            <li class="flex items-start gap-1.5">
+              <span>⚡</span>
+              <span><strong>Giá chuẩn từ sàn:</strong> Shopee tự động áp voucher người dùng và flash sale theo thời gian thực.</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Top Cửa Hàng Uy Tín -->
         <div class="pt-2 border-t border-stone-200/80 space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-black text-stone-800 uppercase tracking-wider flex items-center gap-1">
