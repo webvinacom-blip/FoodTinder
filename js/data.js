@@ -1055,19 +1055,30 @@ function isValidQualityFood(food) {
   // 3. Quán đóng cửa / ngừng app
   if (typeof isPermanentlyClosedRestaurant === "function" && isPermanentlyClosedRestaurant(food)) return false;
 
-  // 4. Quán không tìm thấy địa chỉ thật trên Google Maps / quán ảo
+  // 4. Quán không tìm thấy địa chỉ thật trên Google Maps / quán ảo / vị trí không tin cậy (Yêu cầu 3)
+  if (food.unreliableLocation === true || food.isLocationUnverified === true) return false;
   if (typeof isFakeDummyFood === "function" && isFakeDummyFood(food)) return false;
 
-  // 5. Quán không tìm thấy trên Google Maps (gmapsVerified: false)
-  if (food.gmapsVerified === false && !food.deliveryUrl && food.source !== 'ShopeeFood') return false;
-
-  // 6. Tọa độ thực tế địa bàn thành phố hợp lệ
+  // 5. Kiểm tra địa chỉ và tọa độ hợp lệ
+  const addr = String(food.address || '').trim();
   const lat = Number(food.lat || food.latitude);
   const lng = Number(food.lng || food.longitude);
-  if (!lat || !lng || isNaN(lat) || isNaN(lng)) return false;
-  if (food.cityId === "quynhon" || !food.cityId) {
-    if (lat < 13.6 || lat > 13.9 || lng < 109.1 || lng > 109.35) return false;
+  const isQn = !food.cityId || food.cityId === 'quynhon';
+
+  const hasCoords = !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0;
+  const isCoordsInBounds = hasCoords && (isQn ? (lat >= 13.6 && lat <= 13.9 && lng >= 109.1 && lng <= 109.35) : (lat >= 8.0 && lat <= 24.0 && lng >= 102.0 && lng <= 110.0));
+  const isGenericOrEmptyAddr = !addr || addr.length < 5 || /^(?:tp\.?\s*)?(?:qui|quy)\s*nhơn$|^(?:tỉnh\s*)?bình\s*định$|^đang\s*cập\s*nhật$|^online$/i.test(addr);
+
+  // Nếu không có tọa độ chuẩn trong khu vực và địa chỉ cũng rỗng/chung chung -> ẩn khỏi gợi ý chính
+  if (!isCoordsInBounds && isGenericOrEmptyAddr) {
+    food.unreliableLocation = true;
+    food.isLocationUnverified = true;
+    return false;
   }
+
+  // 6. Tọa độ thực tế địa bàn thành phố hợp lệ
+  if (!lat || !lng || isNaN(lat) || isNaN(lng)) return false;
+  if (isQn && (lat < 13.6 || lat > 13.9 || lng < 109.1 || lng > 109.35)) return false;
 
   return true;
 }

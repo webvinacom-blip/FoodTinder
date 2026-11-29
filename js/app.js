@@ -802,8 +802,51 @@ function normalizeStoreAddress(rawAddress, district = '', cityId = 'quynhon') {
   return addr;
 }
 
+/**
+ * LÀM SẠCH TÊN QUÁN CHO GOOGLE MAPS
+ * Tách phần mô tả dài, thực đơn phụ, từ khóa SEO của ShopeeFood khỏi tên thương hiệu cốt lõi.
+ * Ví dụ:
+ *  - "Jollibee - Gà Rán & Mì Ý - Quy Nhơn" -> "Jollibee"
+ *  - "Phúc Long - Trà & Cà Phê - Nguyễn Thiếp" -> "Phúc Long"
+ *  - "Highlands Coffee - Z Beach Quy Nhơn" -> "Highlands Coffee"
+ *  - "Sinh Tố Kim Đình - Bánh Bèo Nóng & Chè Đậu Xanh" -> "Sinh Tố Kim Đình"
+ *  - "Lẩu Bò AKING - Lẩu Bò, Lẩu Hải Sản & Lẩu Dê" -> "Lẩu Bò AKING"
+ *  - "Bánh Xèo - Duy Tân" -> "Bánh Xèo Duy Tân"
+ */
+function cleanRestaurantNameForMaps(rawName) {
+  if (!rawName || typeof rawName !== 'string') return '';
+  let name = rawName.replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').replace(/["']/g, '').trim();
+
+  // Tách các phần theo dấu phân cách phổ biến của ShopeeFood: ' - ', ' – ', ' — ', ' | '
+  const parts = name.split(/\s+[-–—|]\s+/);
+  if (parts.length <= 1) return name;
+
+  const part0 = parts[0].trim();
+  if (part0.length < 3) return name;
+
+  const GENERIC_DISH_PREFIX = /^(?:bánh hỏi|bánh xèo|bún cá|bún chả cá|bún bò|bún riêu|bún chả|bún thịt nướng|bánh mì|cơm gà|cơm tấm|cơm sườn|cơm niêu|phở|hủ tiếu|cháo|cháo lòng|chè|ốc|quán|tiệm)$/i;
+
+  if (GENERIC_DISH_PREFIX.test(part0)) {
+    const lastPart = parts[parts.length - 1].trim();
+    if (!/^(?:quy nhơn|qui nhơn|bình định)$/i.test(lastPart)) {
+      return `${part0} ${lastPart}`;
+    }
+  }
+
+  // Danh mục từ khóa SEO mô tả món phụ của ShopeeFood cần loại bỏ khi gửi truy vấn Maps
+  const SEO_DESCRIPTOR_REGEX = /^(?:gà rán|mì ý|trà & cà phê|trà sữa|cà phê|cafe|coffee|kafe|ăn vặt|đồ ăn vặt|các món|hải sản|hải sản tươi sống|hải sản giá gốc|lẩu & nướng|nướng & lẩu|lẩu bò|lẩu dê|bò quanh lửa hồng|bánh bèo nóng|chè đậu xanh|chè thái|chè bưởi|chè thập cẩm|sinh tố|nước ép|nước mía|trà tắc|bún đậu|bún đậu mắm tôm|bánh tráng|bánh tráng trộn|nem nướng|xiên que|gà nướng|chân gà|cơm gà|cơm tấm|bún bò|bún cá|phở|bánh canh|online|ship tận nơi|giao hàng|đặc sản|chuẩn vị|gia truyền|giá rẻ|bình dân|tự chọn|tổng hợp)/i;
+
+  const part1 = parts[1].trim();
+  if (SEO_DESCRIPTOR_REGEX.test(part1) || /^(?:quy nhơn|qui nhơn|bình định)$/i.test(part1)) {
+    return part0;
+  }
+
+  return part0;
+}
+
 if (typeof window !== 'undefined') {
   window.normalizeStoreAddress = normalizeStoreAddress;
+  window.cleanRestaurantNameForMaps = cleanRestaurantNameForMaps;
 }
 
 /**
@@ -816,6 +859,24 @@ function prepareFoodForFastIndex(food) {
   // Chuẩn hóa sẵn địa chỉ chuẩn theo quy tắc Bước 1 & Bước 3
   if (food.address) {
     food.address = normalizeStoreAddress(food.address, food.district, food.cityId);
+  }
+
+  // Đánh dấu cờ trạng thái vị trí tin cậy (Yêu cầu 3: Quán không xác định được vị trí)
+  const rawLat = (food.latitude !== undefined && food.latitude !== null) ? food.latitude : food.lat;
+  const rawLng = (food.longitude !== undefined && food.longitude !== null) ? food.longitude : food.lng;
+  const numLat = parseFloat(rawLat);
+  const numLng = parseFloat(rawLng);
+  const isQn = !food.cityId || food.cityId === 'quynhon';
+  const hasValidCoords = !isNaN(numLat) && !isNaN(numLng) && (isQn ? (numLat >= 13.6 && numLat <= 13.9 && numLng >= 109.1 && numLng <= 109.35) : (numLat >= 8.0 && numLat <= 24.0 && numLng >= 102.0 && numLng <= 110.0));
+  const rawAddr = String(food.address || '').trim();
+  const hasSpecificAddress = rawAddr.length >= 5 && !/^(?:tp\.?\s*)?(?:qui|quy)\s*nhơn$|^(?:tỉnh\s*)?bình\s*định$|^đang\s*cập\s*nhật$|^online$/i.test(rawAddr);
+
+  if (!hasValidCoords && !hasSpecificAddress) {
+    food.unreliableLocation = true;
+    food.isLocationUnverified = true;
+  } else {
+    food.unreliableLocation = false;
+    food.isLocationUnverified = false;
   }
 
   const name = String(food.name || '');
@@ -5665,6 +5726,7 @@ class FoodApp {
     if (!food) {
       return {
         cleanRestName: '',
+        rawRestName: '',
         cleanAddress: '',
         fullQuery: '',
         hasValidCoords: false,
@@ -5674,16 +5736,21 @@ class FoodApp {
         primaryDirUrl: '',
         gmapsCoordsDirUrl: '',
         gmapsSearchUrl: '',
-        hasPlaceId: false
+        hasPlaceId: false,
+        isUnreliable: true
       };
     }
 
-    // 1. Tên quán
-    const cleanRestName = (food.restaurant || food.name || '')
+    // 1. Tên quán: Tách phần mô tả dài, thực đơn phụ, từ khóa SEO của ShopeeFood khỏi tên thương hiệu cốt lõi
+    const rawRestName = (food.restaurant || food.name || '')
       .replace(/[\r\n\t]+/g, ' ')
       .replace(/\s{2,}/g, ' ')
       .replace(/["']/g, '')
       .trim();
+
+    const cleanRestName = typeof cleanRestaurantNameForMaps === 'function'
+      ? cleanRestaurantNameForMaps(rawRestName)
+      : rawRestName;
 
     // 2. Bước 1: Chuẩn hóa chuỗi địa chỉ theo mẫu: [Số nhà + Tên đường], [Phường/Xã nếu có], Quy Nhơn
     const cleanAddress = this.normalizeAddress(food.address, food.district, food.cityId);
@@ -5717,6 +5784,10 @@ class FoodApp {
         coordStr = `${numLat.toFixed(6).replace(/\.?0+$/, '')},${numLng.toFixed(6).replace(/\.?0+$/, '')}`;
       }
     }
+
+    // Đánh giá mức độ tin cậy của vị trí quán (Yêu cầu 3)
+    const hasSpecificAddress = cleanAddress && cleanAddress.length >= 5 && !/^(?:tp\.?\s*)?(?:qui|quy)\s*nhơn$|^(?:tỉnh\s*)?bình\s*định$|^đang\s*cập\s*nhật$|^online$/i.test(cleanAddress);
+    const isUnreliable = food.unreliableLocation === true || food.isLocationUnverified === true || (!hasValidCoords && !hasSpecificAddress);
 
     // 4. Xác định điểm xuất phát (Origin) - Vị trí hiện tại của người dùng
     const userLat = APP_DATA?.homeLocation?.lat || APP_DATA?.currentCity?.lat;
@@ -5769,6 +5840,7 @@ class FoodApp {
 
     return {
       cleanRestName,
+      rawRestName,
       cleanAddress,
       fullQuery,
       hasValidCoords,
@@ -5778,7 +5850,8 @@ class FoodApp {
       primaryDirUrl,
       gmapsCoordsDirUrl,
       gmapsSearchUrl,
-      hasPlaceId
+      hasPlaceId,
+      isUnreliable
     };
   }
 
@@ -5795,13 +5868,20 @@ class FoodApp {
     const target = this.buildGoogleMapsTarget(food);
     const {
       cleanRestName,
+      rawRestName,
       cleanAddress,
       coordStr,
       userAddrLabel,
       primaryDirUrl,
       gmapsCoordsDirUrl,
-      gmapsSearchUrl
+      gmapsSearchUrl,
+      isUnreliable
     } = target;
+
+    if (isUnreliable) {
+      this.showToast(`⚠️ Quán "${cleanRestName || 'này'}" hiện chưa có vị trí hoặc địa chỉ xác thực tin cậy trên Google Maps.`);
+      return;
+    }
 
     const primaryDestHint = `Từ ${userAddrLabel} ➔ ${cleanRestName}`;
     const statusNoteText = `🎯 Dẫn đường Google Maps từ ${userAddrLabel} đến ${cleanRestName} (${cleanAddress}).`;
