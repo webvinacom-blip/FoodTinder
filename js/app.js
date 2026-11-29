@@ -5690,6 +5690,8 @@ class FoodApp {
     const isWillReturn = this.isFoodWillReturn(food.id);
     const willReturnCount = this.getWillReturnCount(food.id);
     const promoCode = food.deliveryPromoCode || "SHOPEE25K";
+    const isMobileClient = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
+    const shortAffiliateLink = (window.SHOPEE_AFFILIATE_MAP && window.SHOPEE_AFFILIATE_MAP[String(food.id)]) || food.affiliateUrl || '';
 
     content.innerHTML = `
       <div class="relative bg-white max-h-[85vh] flex flex-col">
@@ -5778,9 +5780,16 @@ class FoodApp {
           <button onclick="window.app.redirectToShopeeFood('${deliveryUrl}', '${food.name.replace(/'/g, "\\'")}', '${food.restaurant.replace(/'/g, "\\'")}')" 
             class="w-full py-3.5 bg-gradient-to-r from-[#EE4D2D] to-orange-500 hover:from-[#D73211] hover:to-orange-600 text-white rounded-2xl font-black text-sm shadow-xl shadow-orange-300 flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer">
             ${window.getShopeeIcon ? window.getShopeeIcon(24, 'shrink-0') : ''}
-            <span>MỞ QUÁN TRÊN SHOPEEFOOD ĐẶT HÀNG</span>
+            <span>${isMobileClient ? 'MỞ TRÊN APP SHOPEE ĐẶT HÀNG' : 'MỞ QUÁN TRÊN SHOPEEFOOD ĐẶT HÀNG'}</span>
             <span>↗</span>
           </button>
+          ${(!isMobileClient && shortAffiliateLink) ? `
+          <div class="mt-2 text-center">
+            <a href="${shortAffiliateLink}" target="_blank" class="text-[11px] text-orange-600 hover:text-orange-700 underline font-semibold inline-flex items-center gap-1 transition">
+              📱 Đặt trên App Shopee (Dành cho điện thoại) ↗
+            </a>
+          </div>
+          ` : ''}
           ` : `
           <button disabled
             class="w-full py-3.5 bg-stone-100 border border-stone-200 text-stone-400 rounded-2xl font-bold text-sm shadow-none flex items-center justify-center gap-2 cursor-not-allowed opacity-80 select-none filter grayscale"
@@ -5813,7 +5822,18 @@ class FoodApp {
     this.showToast(`🛵 Đang mở ShopeeFood đặt món: ${dishName}!`);
 
     let targetUrl = url;
-    // Đảm bảo không mở trang lỗi 404 danh-sach-dia-diem
+
+    // 1. Loại bỏ /universal-link/ trên trình duyệt Desktop để không bị trang trắng
+    if (targetUrl && targetUrl.includes('/universal-link/')) {
+      targetUrl = targetUrl.replace('/universal-link/', '/');
+    }
+
+    // 2. Tự động sửa slug cũ của Highlands Z Beach sang slug chuẩn đang mở cửa
+    if (targetUrl && targetUrl.includes('highlands-coffee-z-beach-quy-nhon') && !targetUrl.includes('highlands-coffee-tra-ca-phe-banh-z-beach-quy-nhon')) {
+      targetUrl = targetUrl.replace('highlands-coffee-z-beach-quy-nhon', 'highlands-coffee-tra-ca-phe-banh-z-beach-quy-nhon');
+    }
+
+    // 3. Đảm bảo không mở trang lỗi 404 danh-sach-dia-diem
     if (!targetUrl || targetUrl.includes('danh-sach-dia-diem')) {
       targetUrl = 'https://shopeefood.vn/binh-dinh';
     }

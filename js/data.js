@@ -1691,6 +1691,13 @@ function buildGoogleMapsDirectionsUrl(store, origin = null) {
 // =========================================================================
 // CƠ CHẾ HYBRID RESOLVER - LIÊN KẾT ĐẶT HÀNG SHOPEEFOOD & SHOPEE AFFILIATE
 // =========================================================================
+const SHOPEE_AFFILIATE_PARTNER_ID = "an_17349300470";
+
+function isMobileClientDevice() {
+  if (typeof navigator === "undefined") return false;
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || "");
+}
+
 function getShopeeAffiliateUrl(food, placement = 'card_btn', moodId = '') {
   if (!food) return 'https://shopeefood.vn/binh-dinh';
 
@@ -1699,50 +1706,71 @@ function getShopeeAffiliateUrl(food, placement = 'card_btn', moodId = '') {
     ? cleanRestaurantNameForMaps(food.restaurant || food.name || '')
     : (food.restaurant || food.name || '');
 
-  // 1. Kiểm tra link affiliate đã tạo thủ công (ưu tiên cao nhất)
-  let baseAffiliateUrl = '';
+  // 1. Chuẩn hóa link gốc ShopeeFood hợp lệ của quán
+  let baseStoreUrl = '';
+  if (food.deliveryUrl && food.deliveryUrl.startsWith('http') && !food.deliveryUrl.includes('danh-sach-dia-diem')) {
+    baseStoreUrl = food.deliveryUrl;
+  } else if (food.deliverySearchUrl && food.deliverySearchUrl.startsWith('http')) {
+    baseStoreUrl = food.deliverySearchUrl;
+  } else {
+    baseStoreUrl = `https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=${encodeURIComponent(cleanName)}`;
+  }
+
+  // Tự động sửa slug cũ của Highlands Z Beach sang slug chuẩn đang mở cửa
+  if (baseStoreUrl.includes('highlands-coffee-z-beach-quy-nhon') && !baseStoreUrl.includes('highlands-coffee-tra-ca-phe-banh-z-beach-quy-nhon')) {
+    baseStoreUrl = baseStoreUrl.replace('highlands-coffee-z-beach-quy-nhon', 'highlands-coffee-tra-ca-phe-banh-z-beach-quy-nhon');
+  }
+
+  // Loại bỏ /universal-link/ nếu có trong baseStoreUrl
+  if (baseStoreUrl.includes('/universal-link/')) {
+    baseStoreUrl = baseStoreUrl.replace('/universal-link/', '/');
+  }
+
+  // 2. Tìm link affiliate rút gọn (shope.ee / s.shopee.vn)
+  let shortAffiliateUrl = '';
   if (food.affiliateUrl && typeof food.affiliateUrl === 'string' && food.affiliateUrl.trim().startsWith('http')) {
-    baseAffiliateUrl = food.affiliateUrl.trim();
+    shortAffiliateUrl = food.affiliateUrl.trim();
   } else if (typeof SHOPEE_AFFILIATE_MAP !== 'undefined') {
     if (foodId && SHOPEE_AFFILIATE_MAP[foodId]) {
       const entry = SHOPEE_AFFILIATE_MAP[foodId];
-      baseAffiliateUrl = typeof entry === 'string' ? entry : (entry.affiliateUrl || '');
+      shortAffiliateUrl = typeof entry === 'string' ? entry : (entry.affiliateUrl || '');
     } else if (food.restaurant && SHOPEE_AFFILIATE_MAP[food.restaurant.trim()]) {
       const entry = SHOPEE_AFFILIATE_MAP[food.restaurant.trim()];
-      baseAffiliateUrl = typeof entry === 'string' ? entry : (entry.affiliateUrl || '');
+      shortAffiliateUrl = typeof entry === 'string' ? entry : (entry.affiliateUrl || '');
     }
   }
 
-  // 2. Nếu có link Affiliate, gắn kèm Sub_IDs để theo dõi click & hoa hồng trên Dashboard
-  if (baseAffiliateUrl) {
-    try {
-      const urlObj = new URL(baseAffiliateUrl);
-      if (!urlObj.searchParams.has('sub_id1')) urlObj.searchParams.set('sub_id1', 'foodfinder_web');
-      if (placement) urlObj.searchParams.set('sub_id2', placement);
-      if (moodId) urlObj.searchParams.set('sub_id3', moodId);
-      if (foodId && !urlObj.searchParams.has('sub_id4')) urlObj.searchParams.set('sub_id4', `store_${foodId}`);
-      return urlObj.toString();
-    } catch (e) {
-      // Trường hợp URL rút gọn s.shopee.vn/xxxx
-      const sep = baseAffiliateUrl.includes('?') ? '&' : '?';
-      const params = [];
-      if (!baseAffiliateUrl.includes('sub_id1=')) params.push('sub_id1=foodfinder_web');
-      if (placement && !baseAffiliateUrl.includes('sub_id2=')) params.push(`sub_id2=${encodeURIComponent(placement)}`);
-      if (moodId && !baseAffiliateUrl.includes('sub_id3=')) params.push(`sub_id3=${encodeURIComponent(moodId)}`);
-      if (foodId && !baseAffiliateUrl.includes('sub_id4=')) params.push(`sub_id4=store_${encodeURIComponent(foodId)}`);
-      return params.length > 0 ? `${baseAffiliateUrl}${sep}${params.join('&')}` : baseAffiliateUrl;
-    }
+  // 3. Phân luồng thông minh Mobile vs Desktop:
+  // - Trên Mobile: Link shope.ee / s.shopee.vn kích hoạt Universal Link mở thẳng ứng dụng Shopee/ShopeeFood.
+  // - Trên Desktop: ShopeeFood web chưa có router cho /universal-link/ (gây trắng trang).
+  //   Do đó trên Desktop, mở trực tiếp baseStoreUrl kèm tham số UTM Affiliate chính thức (an_17349300470) & Sub_IDs!
+  const isMobile = isMobileClientDevice();
+
+  if (isMobile && shortAffiliateUrl) {
+    const sep = shortAffiliateUrl.includes('?') ? '&' : '?';
+    const params = [];
+    if (!shortAffiliateUrl.includes('sub_id1=')) params.push('sub_id1=foodfinder_web');
+    if (placement && !shortAffiliateUrl.includes('sub_id2=')) params.push(`sub_id2=${encodeURIComponent(placement)}`);
+    if (moodId && !shortAffiliateUrl.includes('sub_id3=')) params.push(`sub_id3=${encodeURIComponent(moodId)}`);
+    if (foodId && !shortAffiliateUrl.includes('sub_id4=')) params.push(`sub_id4=store_${encodeURIComponent(foodId)}`);
+    return params.length > 0 ? `${shortAffiliateUrl}${sep}${params.join('&')}` : shortAffiliateUrl;
   }
 
-  // 3. Cơ chế Fallback an toàn (Hybrid): Quán chưa có link affiliate thủ công -> Dùng link gốc ShopeeFood
-  if (food.deliveryUrl && food.deliveryUrl.startsWith('http') && !food.deliveryUrl.includes('danh-sach-dia-diem')) {
-    return food.deliveryUrl;
+  // Luồng Desktop hoặc quán chưa có shortlink: Dùng baseStoreUrl chuẩn hóa kèm UTM Affiliate & Sub_IDs
+  try {
+    const urlObj = new URL(baseStoreUrl);
+    urlObj.searchParams.set('utm_source', SHOPEE_AFFILIATE_PARTNER_ID);
+    urlObj.searchParams.set('utm_medium', 'affiliates');
+    urlObj.searchParams.set('utm_campaign', '-');
+    urlObj.searchParams.set('sub_id1', 'foodfinder_web');
+    if (placement) urlObj.searchParams.set('sub_id2', placement);
+    if (moodId) urlObj.searchParams.set('sub_id3', moodId);
+    if (foodId) urlObj.searchParams.set('sub_id4', `store_${foodId}`);
+    return urlObj.toString();
+  } catch (e) {
+    const sep = baseStoreUrl.includes('?') ? '&' : '?';
+    return `${baseStoreUrl}${sep}utm_source=${SHOPEE_AFFILIATE_PARTNER_ID}&utm_medium=affiliates&sub_id1=foodfinder_web&sub_id2=${encodeURIComponent(placement)}&sub_id3=${encodeURIComponent(moodId)}&sub_id4=store_${encodeURIComponent(foodId)}`;
   }
-  if (food.deliverySearchUrl && food.deliverySearchUrl.startsWith('http')) {
-    return food.deliverySearchUrl;
-  }
-
-  return `https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=${encodeURIComponent(cleanName)}`;
 }
 
 if (typeof window !== "undefined") {
@@ -5824,7 +5852,7 @@ const APP_DATA = {
       "description": "Chuỗi cà phê danh tiếng nằm ngay sát bờ biển Xuân Diệu với tầm nhìn hướng biển tuyệt đẹp, phục vụ Phin Sữa Đá đậm đà, Freeze Trà Xanh thạch dai giòn và trà sen vàng thơm ngát.",
       "recommendReason": "Thưởng thức cà phê & ngắm trọn biển Quy Nhơn lộng gió!",
       "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/highlands-coffee-z-beach-quy-nhon",
+      "deliveryUrl": "https://shopeefood.vn/binh-dinh/highlands-coffee-tra-ca-phe-banh-z-beach-quy-nhon",
       "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Highlands%20Coffee%20Z%20Beach%20Quy%20Nh%C6%A1n",
       "deliveryTime": "20 - 35 phút",
       "deliveryFee": "16.000đ (Áp mã Freeship)",
