@@ -640,19 +640,23 @@ const MOOD_SCORING_RULES = {
   zen: {
     label: 'Thanh tịnh',
     includeKeywords: [
-      'đồ chay', 'món chay', 'cơm chay', 'bún chay', 'mì chay', 'gỏi cuốn chay',
-      'gỏi cuốn', 'salad', 'rau luộc', 'trà thảo mộc', 'nước ép', 'sữa hạt', 'đậu nành', 'nấm'
+      'chay', 'thuần chay', 'vegan', 'lẩu nấm', 'cơm chay', 'bún chay', 'mì chay',
+      'bánh mì chay', 'gỏi cuốn chay', 'đồ chay', 'món chay', 'quán chay', 'tiệm chay',
+      'ẩm thực chay', 'tịnh tâm', 'an lạc', 'thiện duyên', 'bồ đề', 'tâm thiện',
+      'trà thảo mộc', 'sữa hạt', 'sữa đậu nành', 'nước ép', 'nước dừa', 'nấm'
     ],
     penaltyKeywords: [
-      'thịt', 'cá', 'tôm', 'cua', 'mực', 'gà', 'bò', 'heo', 'hải sản', 'ốc', 'bún bò', 'cơm gà'
+      'bánh hỏi', 'phở', 'hủ tiếu', 'bánh canh', 'bún bò', 'bún riêu', 'bún chả cá', 'bún chả',
+      'cơm gà', 'cơm tấm', 'cơm sườn', 'hải sản', 'tôm', 'cua', 'ghẹ', 'mực', 'ốc',
+      'heo', 'bò', 'gà', 'sườn', 'thịt', 'chả cá', 'bò né', 'gà rán', 'chân gà', 'nem chua', 'nem nướng'
     ],
     preferredCategories: ['vegetarian'],
-    penaltyCategories: ['seafood', 'bbq', 'hotpot'],
+    penaltyCategories: ['seafood', 'bbq', 'hotpot', 'noodles', 'rice', 'streetfood'],
     strictCheck: true,
     clusters: {
-      rice_noodle_veg: ['cơm chay', 'bún chay', 'mì chay', 'chay'],
-      rolls_salad: ['gỏi cuốn', 'salad', 'rau luộc', 'nấm'],
-      herbal_drinks: ['trà thảo mộc', 'sữa hạt', 'đậu nành', 'nước ép']
+      pure_vegan: ['cơm chay', 'bún chay', 'mì chay', 'chay', 'thuần chay', 'vegan', 'đồ chay'],
+      hotpot_mushroom: ['lẩu nấm', 'gỏi cuốn chay', 'bánh mì chay', 'nấm'],
+      detox_drinks: ['trà thảo mộc', 'sữa hạt', 'sữa đậu nành', 'nước ép', 'nước dừa']
     }
   },
   budget: {
@@ -888,10 +892,84 @@ function evaluateMoodScore(food, moodId) {
     if (isSavoryMeal && dishMatchCount === 0) penaltyScore += 300;
   }
   if (moodId === 'zen') {
-    const isMeat = /thịt|cá|bò|gà|heo|tôm|cua|mực|hải sản|ốc|sườn|bún bò|cơm gà/.test(name);
-    const isExplicitChay = cat === 'vegetarian' || textCore.includes('chay');
-    if (isMeat && !isExplicitChay) penaltyScore += 300;
-    if (!isExplicitChay && dishMatchCount === 0) penaltyScore += 250;
+    // Bước A: Đặt quy tắc "Phải có dấu hiệu chay/thuần chay" (Strict Match)
+    const strictVegKeywords = [
+      'chay', 'thuần chay', 'thuan chay', 'vegan', 'lẩu nấm', 'lau nam',
+      'cơm chay', 'com chay', 'bún chay', 'bun chay', 'mì chay', 'mi chay',
+      'bánh mì chay', 'banh mi chay', 'gỏi cuốn chay', 'goi cuon chay',
+      'đồ chay', 'do chay', 'quán chay', 'quan chay', 'tiệm chay', 'tiem chay',
+      'ẩm thực chay', 'am thuc chay', 'an lạc', 'an lac', 'tịnh tâm', 'tinh tam',
+      'thiện duyên', 'thien duyen', 'bồ đề', 'bo de', 'tâm thiện', 'tam thien', 'hoan hỉ'
+    ];
+
+    const isDirectVegVenue = cat === 'vegetarian' ||
+      strictVegKeywords.some(kw => rest.includes(kw) || name.includes(kw) || cat.includes(kw));
+
+    // Đếm món chay cốt lõi trong menu
+    let coreVegDishCount = 0;
+    menuItems.forEach(item => {
+      const itemText = `${item.name || ''} ${item.description || ''} ${item.section || ''}`.toLowerCase();
+      if (strictVegKeywords.some(kw => itemText.includes(kw))) {
+        coreVegDishCount++;
+      }
+    });
+
+    // Bước B: Loại trừ / phạt nặng các quán món mặn
+    // Nếu tên quán hoặc danh mục chính chứa các từ khóa món mặn:
+    // bánh hỏi, phở, hủ tiếu, bánh canh, bún bò, bún riêu, bún chả cá, cơm gà, cơm tấm, hải sản, tôm, cua, ghẹ, mực, ốc, heo, bò, gà (mà không đi kèm chay / vegan)
+    const meatKeywords = [
+      'bánh hỏi', 'banh hoi', 'phở', 'pho', 'hủ tiếu', 'hu tieu', 'bánh canh', 'banh canh',
+      'bún bò', 'bun bo', 'bún riêu', 'bun rieu', 'bún chả cá', 'bun cha ca', 'bún chả', 'bun cha',
+      'bún cá', 'bun ca', 'bún thịt nướng', 'bun thit nuong', 'bún sứa', 'bun sua',
+      'cơm gà', 'com ga', 'cơm tấm', 'com tam', 'cơm sườn', 'com suon', 'cơm niêu', 'com nieu',
+      'hải sản', 'hai san', 'tôm', 'tom', 'cua', 'ghẹ', 'ghe', 'mực', 'muc', 'ốc', 'oc',
+      'heo', 'bò', 'bo', 'gà', 'ga', 'sườn', 'suon', 'thịt', 'thit', 'chả cá', 'cha ca',
+      'bò né', 'bo ne', 'gà rán', 'ga ran', 'chân gà', 'chan ga', 'nem chua', 'nem nướng',
+      'chả ram', 'cha ram', 'lẩu thái', 'lau thai', 'lẩu bò', 'lau bo', 'lẩu hải sản', 'lau hai san',
+      'nướng', 'nuong', 'bbq', 'vịt', 'vit', 'dê', 'de', 'cháo lòng', 'chao long', 'cháo ếch', 'bún đậu',
+      'bánh cuốn', 'banh cuon', 'bánh lọc', 'banh loc', 'sushi', 'sashimi', 'dimsum', 'bánh mì thịt'
+    ];
+
+    const hasMeatInShopNameOrCat = meatKeywords.some(kw => {
+      const inRest = rest.includes(kw);
+      const inName = name.includes(kw);
+      const inCat = cat.includes(kw);
+      if (inRest || inName || inCat) {
+        if (!rest.includes('chay') && !name.includes('chay') && !rest.includes('vegan') && !name.includes('vegan')) {
+          return true;
+        }
+      }
+      return false;
+    });
+
+    if (hasMeatInShopNameOrCat) {
+      penaltyScore += 600; // Loại thẳng khỏi danh sách thanh_tinh
+    }
+
+    // Đồ uống thanh lọc / nước ép / trà thảo mộc nhẹ bụng (Tùy chọn) - Bắt buộc KHÔNG chứa món mặn
+    const detoxKeywords = ['trà thảo mộc', 'tra thao moc', 'sữa hạt', 'sua hat', 'sữa đậu nành', 'sua dau nanh', 'nước ép', 'nuoc ep', 'nước dừa', 'nuoc dua', 'nha đam', 'nha dam'];
+    const hasSavoryInDetox = meatKeywords.some(kw => textCore.includes(kw) || menuItems.some(it => (it.name || '').toLowerCase().includes(kw)));
+    const isDetoxDrink = ['cafe', 'drink', 'beverage'].includes(cat) &&
+      detoxKeywords.some(kw => textCore.includes(kw)) &&
+      !hasSavoryInDetox &&
+      !hasMeatInShopNameOrCat;
+
+    const isEligibleVeg = (isDirectVegVenue || coreVegDishCount > 0) && !hasMeatInShopNameOrCat;
+    const isEligibleDetox = isDetoxDrink && !hasMeatInShopNameOrCat;
+
+    if (!isEligibleVeg && !isEligibleDetox) {
+      penaltyScore += 600; // Không có dấu hiệu chay và không phải đồ uống thanh lọc: loại thẳng
+    }
+
+    if (isEligibleVeg) {
+      // Ưu tiên tuyệt đối những quán chay
+      matchMonScore += 160 + Math.min(80, coreVegDishCount * 25);
+      matchTenQuanScore += 60;
+    } else if (isEligibleDetox) {
+      // Đồ uống thanh lọc nhẹ bụng có mức điểm vừa phải, không vượt qua các quán chay cốt lõi
+      matchMonScore += 50;
+      matchTenQuanScore += 20;
+    }
   }
   if (moodId === 'seafood') {
     const isExcluded = /bánh xèo|bánh tráng|mì quảng|bánh canh|bún bò|bún chả cá|bún cá|bún riêu|phở|bánh mì|hủ tiếu|xôi|chè|trà sữa|cà phê/.test(name);

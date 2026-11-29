@@ -1,9 +1,9 @@
 {
-  "version": "3.7.0",
+  "version": "3.7.1",
   "updatedAt": "2026-11-29T04:38:32Z",
   "total": 2139,
   "totalMenuItems": 8476,
-  "city": "Toàn Quốc",
+  "city": "To\u00e0n Qu\u1ed1c",
   "dataUrl": "/food-data.json",
   "menuUrl": "/food-menu-items.json"
 }
