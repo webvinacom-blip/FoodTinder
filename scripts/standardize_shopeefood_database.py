@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-FoodTinder - Standardize ShopeeFood Flag, Links and Synchronize Database
-========================================================================
-1. Chuẩn hóa cờ nhận diện thống nhất: isShopeeFood = True, hasShopeeDelivery = True cho 100% quán ShopeeFood.
-2. Chuẩn hóa link ShopeeFood hợp lệ: giữ link trực tiếp; nếu thiếu thì fallback tìm kiếm theo tên quán sạch.
-3. Đánh dấu chính xác quán không phục vụ giao hàng (buffet, tiệc cưới, bar nhậu, karaoke): noShopeeDelivery = True.
-4. Đồng bộ vào food-data.json và js/data.js.
-5. Cập nhật version.json lên v3.7.7.
+FoodTinder - Standardize Google Maps Verification, ShopeeFood Flags & Database
+=============================================================================
+1. Tiêu chí nhận diện quán "không tìm thấy trên Google Maps" (isGoogleMapValid: false):
+   - Không có place_id / không khớp kết quả tìm kiếm Google Maps / Geocoding.
+   - Thiếu hoặc sai tọa độ (lat, lng): NaN/0, bị đảo, hoặc ngoài phạm vi Quy Nhơn (13.6-13.9, 109.1-109.35).
+   - Địa chỉ thiếu chi tiết / quá mơ hồ: < 5 ký tự, chỉ có tên thành phố, hoặc "Shop Online".
+2. Gắn cờ trạng thái rõ ràng trên từng object:
+   - mapVerified: True | False
+   - isGoogleMapValid: True | False
+   - hasValidMap: True | False
+   - mapStatus: 'verified' | 'missing_coords' | 'not_found_on_maps' | 'invalid_address'
+3. Chuẩn hóa cờ ShopeeFood: isShopeeFood = True, hasShopeeDelivery = True cho 100% quán ShopeeFood.
+4. Đồng bộ vào food-data.json, js/data.js và version.json (v3.7.8).
 """
 
 import json
@@ -64,6 +70,48 @@ def clean_restaurant_name_for_maps(raw_name):
 
     return part0
 
+def evaluate_google_map_status(food):
+    if not food:
+        return {'mapVerified': False, 'isGoogleMapValid': False, 'hasValidMap': False, 'mapStatus': 'invalid_address'}
+
+    # 1. Tiêu chí 2: Thiếu hoặc sai tọa độ (lat, lng)
+    raw_lat = food.get('latitude') if food.get('latitude') is not None else food.get('lat')
+    raw_lng = food.get('longitude') if food.get('longitude') is not None else food.get('lng')
+
+    try:
+        num_lat = float(raw_lat)
+        num_lng = float(raw_lng)
+    except (ValueError, TypeError):
+        return {'mapVerified': False, 'isGoogleMapValid': False, 'hasValidMap': False, 'mapStatus': 'missing_coords'}
+
+    if num_lat == 0 or num_lng == 0:
+        return {'mapVerified': False, 'isGoogleMapValid': False, 'hasValidMap': False, 'mapStatus': 'missing_coords'}
+
+    # Bị đảo lat <-> lng (lat > 100 và lng < 30)
+    if num_lat > 100 and num_lng < 30:
+        return {'mapVerified': False, 'isGoogleMapValid': False, 'hasValidMap': False, 'mapStatus': 'missing_coords'}
+
+    is_qn = not food.get('cityId') or food.get('cityId') == 'quynhon'
+    in_bounds = (13.6 <= num_lat <= 13.9 and 109.1 <= num_lng <= 109.35) if is_qn else (8.0 <= num_lat <= 24.0 and 102.0 <= num_lng <= 110.0)
+
+    if not in_bounds:
+        return {'mapVerified': False, 'isGoogleMapValid': False, 'hasValidMap': False, 'mapStatus': 'missing_coords'}
+
+    # 2. Tiêu chí 3: Địa chỉ thiếu chi tiết / quá mơ hồ
+    raw_addr = str(food.get('address') or '').strip()
+    if not raw_addr or len(raw_addr) < 5:
+        return {'mapVerified': False, 'isGoogleMapValid': False, 'hasValidMap': False, 'mapStatus': 'invalid_address'}
+
+    vague_regex = r'^(?:tp\.?\s*)?(?:qui|quy)\s*nhơn$|^(?:tỉnh\s*)?bình\s*định$|^đang\s*cập\s*nhật$|^chưa\s*có\s*địa\s*chỉ$|^online$|^shop\s*online$|^bán\s*online$|^vietnam$|^việt\s*nam$'
+    if re.search(vague_regex, raw_addr, re.IGNORECASE) or re.search(r'^shop\s*online$', raw_addr, re.IGNORECASE) or re.search(r'^bán\s*online$', raw_addr, re.IGNORECASE):
+        return {'mapVerified': False, 'isGoogleMapValid': False, 'hasValidMap': False, 'mapStatus': 'invalid_address'}
+
+    # 3. Tiêu chí 1: Không có place_id / không khớp kết quả tìm kiếm Google Maps / Geocoding
+    if food.get('gmapsVerified') is False or food.get('mapVerified') is False or food.get('googlePlaceId') is False:
+        return {'mapVerified': False, 'isGoogleMapValid': False, 'hasValidMap': False, 'mapStatus': 'not_found_on_maps'}
+
+    return {'mapVerified': True, 'isGoogleMapValid': True, 'hasValidMap': True, 'mapStatus': 'verified'}
+
 def is_non_shopee_venue(f):
     name = (str(f.get('name') or '') + ' ' + str(f.get('restaurant') or '')).lower()
     addr = str(f.get('address') or '').lower()
@@ -79,7 +127,7 @@ def is_non_shopee_venue(f):
     return False
 
 def main():
-    print("🚀 Bắt đầu chuẩn hóa cờ & link ShopeeFood cho toàn bộ cơ sở dữ liệu...")
+    print("🚀 Bắt đầu chuẩn hóa cờ Google Maps & ShopeeFood cho toàn bộ cơ sở dữ liệu...")
 
     with open(FOOD_DATA_PATH, "r", encoding="utf-8") as f:
         foods = json.load(f)
@@ -87,11 +135,31 @@ def main():
     total = len(foods)
     print(f"  • Tổng số quán trong database: {total}")
 
+    map_verified_count = 0
+    map_invalid_count = 0
+    map_status_counts = {'verified': 0, 'missing_coords': 0, 'invalid_address': 0, 'not_found_on_maps': 0}
+
     shopee_count = 0
     non_shopee_count = 0
     fallback_link_count = 0
 
     for f in foods:
+        # GẮN CỜ GOOGLE MAPS
+        map_eval = evaluate_google_map_status(f)
+        f['mapVerified'] = map_eval['mapVerified']
+        f['isGoogleMapValid'] = map_eval['isGoogleMapValid']
+        f['hasValidMap'] = map_eval['hasValidMap']
+        f['mapStatus'] = map_eval['mapStatus']
+        f['unreliableLocation'] = not map_eval['mapVerified']
+        f['isLocationUnverified'] = not map_eval['mapVerified']
+
+        map_status_counts[map_eval['mapStatus']] += 1
+        if map_eval['mapVerified']:
+            map_verified_count += 1
+        else:
+            map_invalid_count += 1
+
+        # GẮN CỜ SHOPEEFOOD
         is_venue_non_shopee = is_non_shopee_venue(f)
 
         if is_venue_non_shopee or f.get("noShopeeDelivery") is True:
@@ -119,7 +187,6 @@ def main():
             if not f.get("deliverySearchUrl") or not str(f.get("deliverySearchUrl")).startswith("http"):
                 f["deliverySearchUrl"] = search_fallback
 
-            # Đảm bảo tags có #ShopeeFood
             tags = f.get("tags") or []
             if not any("shopee" in str(t).lower() for t in tags):
                 tags.append("#ShopeeFood")
@@ -127,8 +194,9 @@ def main():
 
             shopee_count += 1
 
-    print(f"  ✅ Đã chuẩn hóa: {shopee_count} quán ShopeeFood (có {fallback_link_count} quán được bổ sung search fallback)")
-    print(f"  ✅ Đã loại trừ: {non_shopee_count} quán không phục vụ giao hàng (buffet, tiệc cưới, bar nhậu, v.v.)")
+    print(f"  📍 Google Maps Verified: {map_verified_count} quán | Invalid: {map_invalid_count} quán")
+    print(f"     Chi tiết mapStatus: {map_status_counts}")
+    print(f"  🛵 ShopeeFood Verified: {shopee_count} quán | Không giao hàng: {non_shopee_count} quán")
 
     # 1. Ghi lại food-data.json
     with open(FOOD_DATA_PATH, "w", encoding="utf-8") as f:
@@ -160,12 +228,12 @@ def main():
     if os.path.exists(VERSION_JSON_PATH):
         with open(VERSION_JSON_PATH, "r", encoding="utf-8") as f:
             v_data = json.load(f)
-        v_data['version'] = '3.7.7'
+        v_data['version'] = '3.7.8'
         v_data['total'] = len(foods)
         v_data['updatedAt'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
         with open(VERSION_JSON_PATH, 'w', encoding='utf-8') as f:
             json.dump(v_data, f, ensure_ascii=False, indent=2)
-        print("  🏷️ Đã nâng phiên bản version.json lên v3.7.7")
+        print("  🏷️ Đã nâng phiên bản version.json lên v3.7.8")
 
 if __name__ == "__main__":
     main()

@@ -486,6 +486,10 @@ def main():
             'deliveryPromo': 'Giảm 15k đơn từ 60k',
             'deliveryRating': rating_val,
             'gmapsVerified': True,
+            'mapVerified': True,
+            'isGoogleMapValid': True,
+            'hasValidMap': True,
+            'mapStatus': 'verified',
             'attributes': ['crunchy', 'salty', 'heavy'],
             'menu': []
         }

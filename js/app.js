@@ -861,22 +861,35 @@ function prepareFoodForFastIndex(food) {
     food.address = normalizeStoreAddress(food.address, food.district, food.cityId);
   }
 
-  // Đánh dấu cờ trạng thái vị trí tin cậy (Yêu cầu 3: Quán không xác định được vị trí)
-  const rawLat = (food.latitude !== undefined && food.latitude !== null) ? food.latitude : food.lat;
-  const rawLng = (food.longitude !== undefined && food.longitude !== null) ? food.longitude : food.lng;
-  const numLat = parseFloat(rawLat);
-  const numLng = parseFloat(rawLng);
-  const isQn = !food.cityId || food.cityId === 'quynhon';
-  const hasValidCoords = !isNaN(numLat) && !isNaN(numLng) && (isQn ? (numLat >= 13.6 && numLat <= 13.9 && numLng >= 109.1 && numLng <= 109.35) : (numLat >= 8.0 && numLat <= 24.0 && numLng >= 102.0 && numLng <= 110.0));
-  const rawAddr = String(food.address || '').trim();
-  const hasSpecificAddress = rawAddr.length >= 5 && !/^(?:tp\.?\s*)?(?:qui|quy)\s*nhơn$|^(?:tỉnh\s*)?bình\s*định$|^đang\s*cập\s*nhật$|^online$/i.test(rawAddr);
+  // Gắn cờ trạng thái Google Maps theo tiêu chí chuẩn hóa (Tiêu chí 1, 2, 3)
+  const mapEval = typeof evaluateGoogleMapStatus === 'function'
+    ? evaluateGoogleMapStatus(food)
+    : (typeof window !== 'undefined' && window.evaluateGoogleMapStatus ? window.evaluateGoogleMapStatus(food) : null);
 
-  if (!hasValidCoords && !hasSpecificAddress) {
-    food.unreliableLocation = true;
-    food.isLocationUnverified = true;
+  if (mapEval) {
+    food.mapVerified = mapEval.mapVerified;
+    food.isGoogleMapValid = mapEval.isGoogleMapValid;
+    food.hasValidMap = mapEval.hasValidMap;
+    food.mapStatus = mapEval.mapStatus;
+    food.unreliableLocation = !mapEval.mapVerified;
+    food.isLocationUnverified = !mapEval.mapVerified;
   } else {
-    food.unreliableLocation = false;
-    food.isLocationUnverified = false;
+    const rawLat = (food.latitude !== undefined && food.latitude !== null) ? food.latitude : food.lat;
+    const rawLng = (food.longitude !== undefined && food.longitude !== null) ? food.longitude : food.lng;
+    const numLat = parseFloat(rawLat);
+    const numLng = parseFloat(rawLng);
+    const isQn = !food.cityId || food.cityId === 'quynhon';
+    const hasValidCoords = !isNaN(numLat) && !isNaN(numLng) && (isQn ? (numLat >= 13.6 && numLat <= 13.9 && numLng >= 109.1 && numLng <= 109.35) : (numLat >= 8.0 && numLat <= 24.0 && numLng >= 102.0 && numLng <= 110.0));
+    const rawAddr = String(food.address || '').trim();
+    const hasSpecificAddress = rawAddr.length >= 5 && !/^(?:tp\.?\s*)?(?:qui|quy)\s*nhơn$|^(?:tỉnh\s*)?bình\s*định$|^đang\s*cập\s*nhật$|^online$/i.test(rawAddr);
+
+    const isValid = hasValidCoords && hasSpecificAddress && food.gmapsVerified !== false;
+    food.mapVerified = isValid;
+    food.isGoogleMapValid = isValid;
+    food.hasValidMap = isValid;
+    food.mapStatus = isValid ? 'verified' : (!hasValidCoords ? 'missing_coords' : 'invalid_address');
+    food.unreliableLocation = !isValid;
+    food.isLocationUnverified = !isValid;
   }
 
   // Chuẩn hóa cờ & liên kết ShopeeFood (Yêu cầu 2: Chuẩn hóa cờ isShopeeFood & link)
@@ -2707,7 +2720,10 @@ class FoodApp {
       }
     }
 
-    const validFoods = baseFoods.filter(f => typeof window.isValidQualityFood !== 'function' || window.isValidQualityFood(f));
+    const validFoods = baseFoods.filter(f => {
+      if (f.mapVerified === false || f.isGoogleMapValid === false || f.hasValidMap === false || f.unreliableLocation === true || f.isLocationUnverified === true) return false;
+      return typeof window.isValidQualityFood !== 'function' || window.isValidQualityFood(f);
+    });
     const now = new Date();
 
     const openCount = validFoods.filter(f => {
@@ -3381,7 +3397,10 @@ class FoodApp {
     }
 
     return baseFoods.filter(food => {
-      // Màng lọc chất lượng dữ liệu: loại bỏ quán thiếu ảnh, rating < 4.0, quán đóng cửa / địa chỉ ảo
+      // BƯỚC 1: MÀNG LỌC CHUNG (BASE FILTER) - LOẠI BỎ QUÁN LỖI MAP / KHÔNG TÌM THẤY TRÊN GOOGLE MAPS
+      if (food.mapVerified === false || food.isGoogleMapValid === false || food.hasValidMap === false || food.unreliableLocation === true || food.isLocationUnverified === true) {
+        return false;
+      }
       if (typeof window.isValidQualityFood === 'function' && !window.isValidQualityFood(food)) {
         return false;
       }
@@ -3642,7 +3661,10 @@ class FoodApp {
 
     // Apply Filters (Lớp 4: Lọc điều kiện rẻ trước, tính nặng sau)
     let filteredFoods = baseFoods.filter(food => {
-      // 1. Màng lọc chất lượng dữ liệu
+      // BƯỚC 1: MÀNG LỌC CHUNG (BASE FILTER) - LOẠI BỎ QUÁN LỖI MAP / KHÔNG TÌM THẤY TRÊN GOOGLE MAPS
+      if (food.mapVerified === false || food.isGoogleMapValid === false || food.hasValidMap === false || food.unreliableLocation === true || food.isLocationUnverified === true) {
+        return false;
+      }
       if (typeof window.isValidQualityFood === 'function' && !window.isValidQualityFood(food)) {
         return false;
       }
@@ -5834,9 +5856,9 @@ class FoodApp {
       }
     }
 
-    // Đánh giá mức độ tin cậy của vị trí quán (Yêu cầu 3)
-    const hasSpecificAddress = cleanAddress && cleanAddress.length >= 5 && !/^(?:tp\.?\s*)?(?:qui|quy)\s*nhơn$|^(?:tỉnh\s*)?bình\s*định$|^đang\s*cập\s*nhật$|^online$/i.test(cleanAddress);
-    const isUnreliable = food.unreliableLocation === true || food.isLocationUnverified === true || (!hasValidCoords && !hasSpecificAddress);
+    // Đánh giá mức độ tin cậy của vị trí quán (Tiêu chí Quán không tìm thấy trên Google Maps)
+    const hasSpecificAddress = cleanAddress && cleanAddress.length >= 5 && !/^(?:tp\.?\s*)?(?:qui|quy)\s*nhơn$|^(?:tỉnh\s*)?bình\s*định$|^đang\s*cập\s*nhật$|^online$|^shop\s*online$/i.test(cleanAddress);
+    const isUnreliable = food.mapVerified === false || food.isGoogleMapValid === false || food.hasValidMap === false || food.unreliableLocation === true || food.isLocationUnverified === true || (!hasValidCoords && !hasSpecificAddress);
 
     // 4. Xác định điểm xuất phát (Origin) - Vị trí hiện tại của người dùng
     const userLat = APP_DATA?.homeLocation?.lat || APP_DATA?.currentCity?.lat;
