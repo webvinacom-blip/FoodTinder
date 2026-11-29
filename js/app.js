@@ -726,11 +726,68 @@ function isEveningOrAllDay(openTime) {
 }
 
 /**
+ * CHUẨN HÓA ĐỊA CHỈ QUÁN ĂN (Bước 1 & Bước 3)
+ * Chuẩn hóa chuỗi địa chỉ theo mẫu: [Số nhà + Tên đường], [Phường/Xã nếu có], Quy Nhơn
+ * Loại bỏ khoảng trắng thừa, ký tự xuống dòng, dấu phân cách lạ, bỏ số 0 vô nghĩa ở đầu số nhà.
+ * Nếu thiếu tên thành phố, tự động bổ sung ', Quy Nhơn' để Google Maps không bị lạc sang tỉnh khác.
+ */
+function normalizeStoreAddress(rawAddress, district = '', cityId = 'quynhon') {
+  if (!rawAddress || typeof rawAddress !== 'string') {
+    rawAddress = district || 'Quy Nhơn';
+  }
+  // 1. Loại bỏ ký tự xuống dòng, tab, khoảng trắng thừa
+  let addr = rawAddress.replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  // 2. Loại bỏ các ký tự phân cách lạ ở đầu và cuối chuỗi
+  addr = addr.replace(/^[,\-\.;\/| ]+|[,\-\.;\/| ]+$/g, '').trim();
+  // 3. Bỏ số 0 thừa ở đầu số nhà (VD: "01 Ngọc Hân Công Chúa" -> "1 Ngọc Hân Công Chúa", "05 Phó Đức Chính" -> "5 Phó Đức Chính")
+  addr = addr.replace(/(^|[,\-\/]\s*)0+([1-9]\d*)/g, '$1$2');
+  // 4. Chuẩn hóa dấu phẩy lặp và khoảng trắng quanh dấu phẩy
+  addr = addr.replace(/\s*,\s*/g, ', ').replace(/(?:,\s*){2,}/g, ', ');
+
+  // 5. Xác định tên thành phố chuẩn
+  let defaultCity = 'Quy Nhơn';
+  if (cityId === 'hanoi') defaultCity = 'Hà Nội';
+  else if (cityId === 'saigon' || cityId === 'hcm') defaultCity = 'TP. Hồ Chí Minh';
+  else if (cityId === 'danang') defaultCity = 'Đà Nẵng';
+  else if (cityId === 'dalat') defaultCity = 'Đà Lạt';
+  else if (cityId === 'nhatrang') defaultCity = 'Nha Trang';
+  else if (cityId === 'hue') defaultCity = 'Huế';
+
+  const hasCity = /(?:quy\s*nhơn|qui\s*nhơn|hà\s*nội|hồ\s*chí\s*minh|sài\s*gòn|đà\s*nẵng|nha\s*trang|đà\s*lạt|huế)/i.test(addr);
+  if (!hasCity) {
+    if (district && !/(?:tp\.?|thành\s*phố)\s*(?:qui|quy)\s*nhơn/i.test(district)) {
+      const cleanDist = district.replace(/[\r\n\t]+/g, ' ').trim();
+      if (!addr.toLowerCase().includes(cleanDist.toLowerCase())) {
+        addr += `, ${cleanDist}`;
+      }
+    }
+    addr += `, ${defaultCity}`;
+  } else {
+    // Chuẩn hóa chính tả "Qui Nhơn" -> "Quy Nhơn"
+    addr = addr.replace(/(?:,\s*)?(?:tp\.?|thành\s*phố)?\s*qui\s*nhơn/gi, ', Quy Nhơn');
+  }
+
+  // Dọn dẹp lại dấu phẩy thừa ở cuối/đầu
+  addr = addr.replace(/\s*,\s*/g, ', ').replace(/,\s*,/g, ', ').replace(/^[,\s]+|[,\s]+$/g, '').trim();
+  return addr;
+}
+
+if (typeof window !== 'undefined') {
+  window.normalizeStoreAddress = normalizeStoreAddress;
+}
+
+/**
  * LỚP 1: TỐI ƯU HÓA HIỆU NĂNG - CHUẨN HÓA VĂN BẢN & PRE-COMPUTE CACHE
  * Chuẩn hóa sẵn văn bản 1 lần duy nhất khi nạp dữ liệu để tìm kiếm & lọc siêu tốc
  */
 function prepareFoodForFastIndex(food) {
   if (!food || food._indexed) return food;
+
+  // Chuẩn hóa sẵn địa chỉ chuẩn theo quy tắc Bước 1 & Bước 3
+  if (food.address) {
+    food.address = normalizeStoreAddress(food.address, food.district, food.cityId);
+  }
+
   const name = String(food.name || '');
   const rest = String(food.restaurant || '');
   const cat = String(food.category || '');
@@ -5521,6 +5578,142 @@ class FoodApp {
     setTimeout(() => modal.classList.add('hidden'), 250);
   }
 
+  /**
+   * Bước 1: Chuẩn hóa chuỗi địa chỉ
+   * Loại bỏ khoảng trắng thừa, ký tự xuống dòng, dấu phân cách lạ.
+   * Đảm bảo theo mẫu: [Số nhà + Tên đường], [Phường/Xã nếu có], Quy Nhơn
+   */
+  normalizeAddress(rawAddress, district = '', cityId = 'quynhon') {
+    return normalizeStoreAddress(rawAddress, district, cityId);
+  }
+
+  /**
+   * Tạo dữ liệu & URL Google Maps chuẩn xác (Bước 1, Bước 2, Bước 3)
+   * Ghép chuỗi theo mẫu: [Tên quán], [Số nhà + Tên đường], [Phường/Xã nếu có], Quy Nhơn
+   * Ưu tiên dùng tọa độ chuẩn (lat, lng) trong dải Quy Nhơn (~13.6 - 13.9, ~109.1 - 109.35).
+   * Nếu tọa độ sai/lệch vùng, không đè tọa độ sai mà ưu tiên chuỗi địa chỉ đã chuẩn hóa.
+   */
+  buildGoogleMapsTarget(food) {
+    if (!food) {
+      return {
+        cleanRestName: '',
+        cleanAddress: '',
+        fullQuery: '',
+        hasValidCoords: false,
+        coordStr: '',
+        originStr: 'Current+Location',
+        userAddrLabel: 'Vị trí hiện tại của bạn',
+        primaryDirUrl: '',
+        gmapsCoordsDirUrl: '',
+        gmapsSearchUrl: '',
+        hasPlaceId: false
+      };
+    }
+
+    // 1. Tên quán
+    const cleanRestName = (food.restaurant || food.name || '')
+      .replace(/[\r\n\t]+/g, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/["']/g, '')
+      .trim();
+
+    // 2. Bước 1: Chuẩn hóa chuỗi địa chỉ theo mẫu: [Số nhà + Tên đường], [Phường/Xã nếu có], Quy Nhơn
+    const cleanAddress = this.normalizeAddress(food.address, food.district, food.cityId);
+
+    // Chuỗi truy vấn đầy đủ gửi sang Google Maps: [Tên quán], [Số nhà + Tên đường], [Phường/Xã nếu có], Quy Nhơn
+    let fullQuery = cleanRestName;
+    if (cleanAddress) {
+      if (cleanAddress.toLowerCase().startsWith(cleanRestName.toLowerCase())) {
+        fullQuery = cleanAddress;
+      } else {
+        fullQuery = `${cleanRestName}, ${cleanAddress}`;
+      }
+    }
+
+    // 3. Bước 2: Kiểm tra nguồn tọa độ của quán trong dải vĩ độ Quy Nhơn (~13.6 – 13.9) và kinh độ (~109.1 – 109.35)
+    const rawLat = (food.latitude !== undefined && food.latitude !== null) ? food.latitude : food.lat;
+    const rawLng = (food.longitude !== undefined && food.longitude !== null) ? food.longitude : food.lng;
+    let hasValidCoords = false;
+    let coordStr = '';
+    if (rawLat !== undefined && rawLat !== null && rawLng !== undefined && rawLng !== null) {
+      const numLat = parseFloat(rawLat);
+      const numLng = parseFloat(rawLng);
+      // Quy Nhơn: 13.6 <= lat <= 13.9 và 109.1 <= lng <= 109.35
+      const isQuyNhon = !food.cityId || food.cityId === 'quynhon';
+      const isCoordsInRange = isQuyNhon
+        ? (numLat >= 13.6 && numLat <= 13.9 && numLng >= 109.1 && numLng <= 109.35)
+        : (numLat >= 8.0 && numLat <= 24.0 && numLng >= 102.0 && numLng <= 110.0);
+
+      if (!isNaN(numLat) && !isNaN(numLng) && isCoordsInRange) {
+        hasValidCoords = true;
+        coordStr = `${numLat.toFixed(6).replace(/\.?0+$/, '')},${numLng.toFixed(6).replace(/\.?0+$/, '')}`;
+      }
+    }
+
+    // 4. Xác định điểm xuất phát (Origin) - Vị trí hiện tại của người dùng
+    const userLat = APP_DATA?.homeLocation?.lat || APP_DATA?.currentCity?.lat;
+    const userLng = APP_DATA?.homeLocation?.lng || APP_DATA?.currentCity?.lng;
+    const hasUserCoords = userLat && userLng && !isNaN(Number(userLat)) && !isNaN(Number(userLng));
+    const originStr = hasUserCoords
+      ? `${Number(userLat).toFixed(6).replace(/\.?0+$/, '')},${Number(userLng).toFixed(6).replace(/\.?0+$/, '')}`
+      : 'Current+Location';
+    const userAddrLabel = APP_DATA?.currentCity?.address || 'Vị trí hiện tại của bạn';
+
+    // 5. Kiểm tra placeId (nếu có xác thực thương hiệu)
+    let isGmapsMatch = true;
+    if (food.gmapsName && food.restaurant) {
+      const stopWords = new Set(['quán', 'tiệm', 'bếp', 'nhà', 'ẩm', 'thực', 'cơm', 'bún', 'ốc', 'cafe', 'cà', 'phê', 'trà', 'sữa', 'ăn', 'vặt', 'đặc', 'sản', 'hải', 'sản', 'bánh', 'xèo', 'lẩu', 'nướng', 'quy', 'nhơn', 'bình', 'định', 'food', 'tinder', '-', '&', '+', '/']);
+      const getWords = (str) => (str.toLowerCase().match(/[\p{L}\d]+/gu) || []).filter(w => !stopWords.has(w) && isNaN(w));
+      const restWords = getWords(food.restaurant);
+      const gmapsWords = getWords(food.gmapsName);
+      if (restWords.length > 0 && gmapsWords.length > 0) {
+        const hasCommon = restWords.some(w => gmapsWords.includes(w));
+        if (!hasCommon) isGmapsMatch = false;
+      }
+    }
+    const safePlaceId = isGmapsMatch ? food.placeId : null;
+    const hasPlaceId = safePlaceId && safePlaceId.startsWith('ChIJ') && !safePlaceId.startsWith('ChIJ_food_');
+    const targetDestName = (isGmapsMatch && food.gmapsName) ? food.gmapsName : cleanRestName;
+
+    // 6. Xây dựng URLs Google Maps:
+    // Khi mở chỉ đường (google.com/maps/dir/?api=1):
+    // - Nếu có placeId hợp lệ: kết hợp targetDestName & destination_place_id
+    // - Nếu có lat,lng đã xác thực đúng quán: truyền destination=${lat},${lng}
+    // - Nếu lat,lng của dữ liệu crawl bị sai: không truyền tọa độ sai, ưu tiên chuỗi địa chỉ đã chuẩn hóa
+    let primaryDirUrl = '';
+    if (hasPlaceId) {
+      primaryDirUrl = `https://www.google.com/maps/dir/?api=1&origin=${originStr}&destination=${encodeURIComponent(targetDestName)}&destination_place_id=${safePlaceId}`;
+    } else if (hasValidCoords) {
+      primaryDirUrl = `https://www.google.com/maps/dir/?api=1&origin=${originStr}&destination=${coordStr}`;
+    } else {
+      primaryDirUrl = `https://www.google.com/maps/dir/?api=1&origin=${originStr}&destination=${encodeURIComponent(fullQuery)}`;
+    }
+
+    // URL dẫn đường theo tọa độ vệ tinh GPS
+    const gmapsCoordsDirUrl = hasValidCoords
+      ? `https://www.google.com/maps/dir/?api=1&origin=${originStr}&destination=${coordStr}`
+      : `https://www.google.com/maps/dir/?api=1&origin=${originStr}&destination=${encodeURIComponent(fullQuery)}`;
+
+    // URL Xem hồ sơ / tìm kiếm thông tin quán trên Google Maps
+    const gmapsSearchUrl = hasPlaceId
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(targetDestName)}&query_place_id=${safePlaceId}`
+      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullQuery)}`;
+
+    return {
+      cleanRestName,
+      cleanAddress,
+      fullQuery,
+      hasValidCoords,
+      coordStr,
+      originStr,
+      userAddrLabel,
+      primaryDirUrl,
+      gmapsCoordsDirUrl,
+      gmapsSearchUrl,
+      hasPlaceId
+    };
+  }
+
   openMapWithFood(foodId) {
     const food = (APP_DATA.foods || []).find(f => f.id === foodId);
     if (!food) return;
@@ -5531,120 +5724,19 @@ class FoodApp {
       window.authManager.trackStat('mapDirections', 1);
     }
 
-    // 1. Tên quán gốc và địa chỉ gốc (Giữ nguyên tên quán và địa chỉ chuẩn từ database)
-    let restName = (food.restaurant || food.name || '').trim();
-    let rawAddress = (food.address || '').trim();
+    const target = this.buildGoogleMapsTarget(food);
+    const {
+      cleanRestName,
+      cleanAddress,
+      coordStr,
+      userAddrLabel,
+      primaryDirUrl,
+      gmapsCoordsDirUrl,
+      gmapsSearchUrl
+    } = target;
 
-    // Bỏ số 0 vô nghĩa ở đầu số nhà (VD: "05 Phó Đức Chính" -> "5 Phó Đức Chính") để Google Maps nhận diện chính xác
-    rawAddress = rawAddress.replace(/^0+([1-9])/, '$1');
-
-    // 2. Xác định Tỉnh / Thành phố chính xác của quán ăn (tránh bị gán nhầm tỉnh hiện tại)
-    const cityOpt = (APP_DATA.weatherOptions || []).find(w => w.cityId === food.cityId) ||
-                    (APP_DATA.districtOptions || []).find(d => d.cityId === food.cityId) ||
-                    (APP_DATA.currentCity && APP_DATA.currentCity.cityId === food.cityId ? APP_DATA.currentCity : null) ||
-                    (APP_DATA.weatherOptions || []).find(w => (food.address && food.address.includes(w.shortName)) || (food.restaurant && food.restaurant.includes(w.shortName)));
-
-    const rawCityName = food.cityName || cityOpt?.shortName || cityOpt?.city || (food.cityId === 'quynhon' ? 'Quy Nhơn' : (APP_DATA.currentCity?.name)) || 'Quy Nhơn';
-    const cleanCityName = rawCityName.split('(')[0].replace(/cũ/gi, '').trim();
-
-    // Xác định đúng Tỉnh/Thành phố của quán
-    let cleanProvince = (cityOpt?.province || '').split('(')[0].trim();
-    if (!cleanProvince) {
-      const lowerCity = cleanCityName.toLowerCase();
-      if (lowerCity.includes('quy nhơn') || food.cityId === 'quynhon') cleanProvince = 'Bình Định';
-      else if (lowerCity.includes('hà nội') || food.cityId === 'hanoi') cleanProvince = 'Hà Nội';
-      else if (lowerCity.includes('hải phòng') || food.cityId === 'haiphong') cleanProvince = 'Hải Phòng';
-      else if (lowerCity.includes('đà nẵng') || food.cityId === 'danang') cleanProvince = 'Đà Nẵng';
-      else if (lowerCity.includes('hồ chí minh') || lowerCity.includes('sài gòn') || food.cityId === 'saigon') cleanProvince = 'TP. Hồ Chí Minh';
-      else if (lowerCity.includes('nha trang') || food.cityId === 'nhatrang') cleanProvince = 'Khánh Hòa';
-      else if (lowerCity.includes('đà lạt') || food.cityId === 'dalat') cleanProvince = 'Lâm Đồng';
-      else if (lowerCity.includes('huế') || food.cityId === 'hue') cleanProvince = 'Thừa Thiên Huế';
-      else cleanProvince = cleanCityName;
-    }
-
-    // 3. Địa chỉ chuẩn xác gồm [Số nhà + Tên đường, Thành phố, Tỉnh]:
-    let fullAddress = rawAddress;
-    if (fullAddress && cleanCityName && !fullAddress.toLowerCase().includes(cleanCityName.toLowerCase())) {
-      fullAddress += `, ${cleanCityName}`;
-    }
-    if (cleanProvince && fullAddress && !fullAddress.toLowerCase().includes(cleanProvince.toLowerCase()) && cleanProvince.toLowerCase() !== cleanCityName.toLowerCase()) {
-      fullAddress += `, ${cleanProvince}`;
-    }
-
-    // 4. Lấy tọa độ latitude và longitude của quán:
-    const foodLat = (food.latitude !== undefined && food.latitude !== null) ? food.latitude : food.lat;
-    const foodLng = (food.longitude !== undefined && food.longitude !== null) ? food.longitude : food.lng;
-    const hasValidCoords = foodLat && foodLng && !isNaN(Number(foodLat)) && !isNaN(Number(foodLng));
-    const coordStr = hasValidCoords ? `${Number(foodLat).toFixed(6).replace(/\.?0+$/, '')},${Number(foodLng).toFixed(6).replace(/\.?0+$/, '')}` : '';
-
-    const cleanRestName = restName.replace(/["']/g, '').trim();
-    const cleanAddr = fullAddress.replace(/["']/g, '').trim();
-
-    // 5. Trích xuất tên đường/số nhà ngắn gọn (bỏ chữ "Lô", "Số", bỏ phần phường/xã để tạo query chuẩn xác nhất):
-    const streetPart = (rawAddress.split(',')[0] || '').trim();
-    const cleanStreet = streetPart.replace(/^(?:Lô|Số|Khu\s+vực|Đường)\s+/i, '').trim();
-
-    // Tạo query điểm đến chuẩn Google Maps: [Tên quán], [Số nhà/Đường], [Thành phố]
-    // Giúp Google Maps nhận diện đích đến là quán ăn chính xác (hiển thị thẻ thông tin quán, hình ảnh, đánh giá)
-    // thay vì tự động reverse-geocode thành số nhà ngẫu nhiên
-    let destTitleQuery = cleanRestName;
-    if (cleanStreet && !cleanRestName.toLowerCase().includes(cleanStreet.toLowerCase())) {
-      destTitleQuery += `, ${cleanStreet}`;
-    }
-    if (cleanCityName && !destTitleQuery.toLowerCase().includes(cleanCityName.toLowerCase())) {
-      destTitleQuery += `, ${cleanCityName}`;
-    }
-
-    // 6. Xác định điểm xuất phát (Origin) - Vị trí hiện tại của người dùng:
-    const userLat = APP_DATA?.homeLocation?.lat || APP_DATA?.currentCity?.lat;
-    const userLng = APP_DATA?.homeLocation?.lng || APP_DATA?.currentCity?.lng;
-    const hasUserCoords = userLat && userLng && !isNaN(Number(userLat)) && !isNaN(Number(userLng));
-
-    const originStr = hasUserCoords
-      ? `${Number(userLat).toFixed(6).replace(/\.?0+$/, '')},${Number(userLng).toFixed(6).replace(/\.?0+$/, '')}`
-      : 'Current+Location';
-
-    const userAddrLabel = APP_DATA?.currentCity?.address || 'Vị trí hiện tại của bạn';
-
-    // 7. Xây dựng URL Google Maps chuẩn xác:
-    // Kiểm tra tính tương đồng thương hiệu và địa chỉ giữa restaurant và gmapsName:
-    // Tránh trường hợp fuzzy search của Google Maps tự động match sai quán khác (vd: Bếp Nhà Sam -> Bếp Nhà Xứ Nẫu).
-    let isGmapsMatch = true;
-    if (food.gmapsName && food.restaurant) {
-      const stopWords = new Set(['quán', 'tiệm', 'bếp', 'nhà', 'ẩm', 'thực', 'cơm', 'bún', 'ốc', 'cafe', 'cà', 'phê', 'trà', 'sữa', 'ăn', 'vặt', 'đặc', 'sản', 'hải', 'sản', 'bánh', 'xèo', 'lẩu', 'nướng', 'quy', 'nhơn', 'bình', 'định', 'food', 'tinder', '-', '&', '+', '/']);
-      const getWords = (str) => (str.toLowerCase().match(/[\p{L}\d]+/gu) || []).filter(w => !stopWords.has(w) && isNaN(w));
-      const restWords = getWords(food.restaurant);
-      const gmapsWords = getWords(food.gmapsName);
-      if (restWords.length > 0 && gmapsWords.length > 0) {
-        const hasCommon = restWords.some(w => gmapsWords.includes(w));
-        if (!hasCommon) {
-          isGmapsMatch = false;
-        }
-      }
-    }
-
-    const safeGmapsName = isGmapsMatch ? food.gmapsName : null;
-    const safePlaceId = isGmapsMatch ? food.placeId : null;
-
-    const targetDestName = safeGmapsName || cleanRestName;
-    const hasPlaceId = safePlaceId && safePlaceId.startsWith('ChIJ') && !safePlaceId.startsWith('ChIJ_food_');
-
-    const primaryDirUrl = hasPlaceId
-      ? `https://www.google.com/maps/dir/?api=1&origin=${originStr}&destination=${encodeURIComponent(targetDestName)}&destination_place_id=${safePlaceId}`
-      : `https://www.google.com/maps/dir/?api=1&origin=${originStr}&destination=${encodeURIComponent(cleanAddr)}`;
-
-    const primaryDestHint = `Từ ${userAddrLabel} ➔ ${targetDestName}`;
-    const statusNoteText = `🎯 Dẫn đường Google Maps từ ${userAddrLabel} đến ${targetDestName} (${cleanAddr}).`;
-
-    // URL Tìm kiếm / Xem thẻ thông tin quán trên Google Maps:
-    const gmapsSearchUrl = hasPlaceId
-      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(targetDestName)}&query_place_id=${safePlaceId}`
-      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destTitleQuery)}`;
-
-    // URL Dẫn đường theo tọa độ vệ tinh GPS (phòng trường hợp người dùng muốn đi đúng tọa độ số):
-    const gmapsCoordsDirUrl = hasValidCoords
-      ? `https://www.google.com/maps/dir/?api=1&origin=${originStr}&destination=${coordStr}`
-      : primaryDirUrl;
+    const primaryDestHint = `Từ ${userAddrLabel} ➔ ${cleanRestName}`;
+    const statusNoteText = `🎯 Dẫn đường Google Maps từ ${userAddrLabel} đến ${cleanRestName} (${cleanAddress}).`;
 
     const modal = document.getElementById('google-maps-modal');
     if (!modal) {
@@ -5671,8 +5763,9 @@ class FoodApp {
       originLabelEl.textContent = userAddrLabel;
       originLabelEl.title = userAddrLabel;
     }
-    if (restEl) restEl.textContent = restName;
-    if (addrEl) addrEl.textContent = fullAddress;
+    // Bước 3: Đối chiếu giữa "Địa chỉ hiển thị" và "Dữ liệu xuất link Maps"
+    if (restEl) restEl.textContent = cleanRestName;
+    if (addrEl) addrEl.textContent = cleanAddress;
     if (distEl) distEl.textContent = food.distanceText ? food.distanceText : (food.distance ? `Cách bạn ${food.distance}km` : 'Gần bạn');
     if (destHintEl) destHintEl.textContent = primaryDestHint;
     if (noteEl) noteEl.textContent = statusNoteText;
@@ -5683,7 +5776,7 @@ class FoodApp {
       coordsBox.style.display = 'none';
     }
 
-    // Nút 1: Chỉ đường chính từ vị trí hiện tại đến quán
+    // Nút 1: Chỉ đường chính từ vị trí hiện tại đến quán (Ưu tiên tọa độ hợp lệ hoặc địa chỉ chuẩn hóa)
     if (confirmBtn) {
       confirmBtn.onclick = () => {
         this.closeGoogleMapsModal();
