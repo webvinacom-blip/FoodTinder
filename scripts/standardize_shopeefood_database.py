@@ -112,6 +112,53 @@ def evaluate_google_map_status(food):
 
     return {'mapVerified': True, 'isGoogleMapValid': True, 'hasValidMap': True, 'mapStatus': 'verified'}
 
+def check_permanently_closed(food):
+    if not food:
+        return {'is_closed': False}
+
+    fid = food.get("id")
+    # Kiểm tra ID các quán đã xác nhận đóng cửa vĩnh viễn (bao gồm Quán Cơm Chay An Lạc ID 166 / 660823, Tocotoco Go, Sandwich Land)
+    if fid in [166, 660823, 1217226, 665845, 1226906]:
+        return {'is_closed': True, 'source': 'database', 'reason': f'Blacklisted closed restaurant ID {fid}'}
+
+    if food.get('isPermanentlyClosed') is True or food.get('isClosedPermanently') is True:
+        src = food.get('closedSource') or ('shopeefood' if food.get('isShopeeFood') else 'google_maps')
+        return {'is_closed': True, 'source': src, 'reason': 'Flag isPermanentlyClosed is True'}
+
+    # 1. Dấu hiệu Google Maps: CLOSED_PERMANENTLY / permanently_closed
+    gmaps_status = str(food.get("business_status") or food.get("gmapsStatus") or food.get("gmapsBusinessStatus") or "").upper()
+    if gmaps_status in ["CLOSED_PERMANENTLY", "PERMANENTLY_CLOSED"] or food.get("isPermanentlyClosedOnMaps") is True:
+        return {'is_closed': True, 'source': 'google_maps', 'reason': 'Google Maps: business_status CLOSED_PERMANENTLY'}
+
+    # 2. Dấu hiệu ShopeeFood: API/trang báo đóng vĩnh viễn, ngừng kinh doanh, không còn hoạt động, quán không có món bán hợp lệ
+    op = str(food.get("operatingStatus") or food.get("shopeeStatus") or food.get("status") or "").lower()
+    if op in ["permanently_closed", "closed_permanently", "out_of_business"] or food.get("isShopeePermanentlyClosed") is True or food.get("outOfBusiness") is True:
+        return {'is_closed': True, 'source': 'shopeefood', 'reason': f'ShopeeFood: operatingStatus {op}'}
+
+    # Quán ShopeeFood không có món bán hợp lệ kéo dài (menu rỗng và không có đánh giá)
+    if food.get("isShopeeFood") and isinstance(food.get("menu"), list) and len(food.get("menu")) == 0 and not food.get("ratingCount") and not food.get("reviewCount"):
+        return {'is_closed': True, 'source': 'shopeefood', 'reason': 'ShopeeFood: Quán không có món bán hợp lệ kéo dài (menu rỗng, 0 đánh giá)'}
+
+    name = str(food.get("name") or "") + " " + str(food.get("restaurant") or "")
+    addr = str(food.get("address") or "")
+    notice = str(food.get("notice") or food.get("operatingNotice") or food.get("message") or "")
+    ot_str = str(food.get("openTime") or "")
+    full_text = f"{name} {addr} {notice} {ot_str}".lower()
+
+    if "surf bar" in full_text:
+        return {'is_closed': False}
+
+    if "an lạc" in full_text and ("6 nguyễn lữ" in full_text or "6 nguyen lu" in full_text):
+        return {'is_closed': True, 'source': 'google_maps', 'reason': 'Google Maps: Cơm Chay An Lạc - 6 Nguyễn Lữ đã đóng cửa'}
+
+    if "closed_permanently" in full_text or "đóng cửa vĩnh viễn" in full_text or "permanently closed" in full_text:
+        return {'is_closed': True, 'source': 'google_maps', 'reason': 'Google Maps: Text label đóng cửa vĩnh viễn'}
+
+    if "ngừng kinh doanh" in full_text or "ngừng hoạt động vĩnh viễn" in full_text or "không còn hoạt động" in full_text or "trang không tồn tại" in full_text or "đã dẹp" in full_text or "trả mặt bằng" in full_text:
+        return {'is_closed': True, 'source': 'shopeefood', 'reason': 'ShopeeFood: Text notice ngừng kinh doanh / không còn hoạt động'}
+
+    return {'is_closed': False}
+
 def is_non_shopee_venue(f):
     name = (str(f.get('name') or '') + ' ' + str(f.get('restaurant') or '')).lower()
     addr = str(f.get('address') or '').lower()
@@ -130,10 +177,39 @@ def main():
     print("🚀 Bắt đầu chuẩn hóa cờ Google Maps & ShopeeFood cho toàn bộ cơ sở dữ liệu...")
 
     with open(FOOD_DATA_PATH, "r", encoding="utf-8") as f:
-        foods = json.load(f)
+        raw_foods = json.load(f)
 
+    total_raw = len(raw_foods)
+    print(f"  • Tổng số quán ban đầu trong database: {total_raw}")
+
+    # HẬU KIỂM LOẠI BỎ QUÁN ĐÓNG CỬA VĨNH VIỄN (YÊU CẦU 2: TRÁNH RÁC DATABASE)
+    active_foods = []
+    permanently_closed_shopee = 0
+    permanently_closed_gmaps = 0
+    permanently_closed_other = 0
+
+    for f in raw_foods:
+        closed_eval = check_permanently_closed(f)
+        if closed_eval['is_closed']:
+            src = closed_eval.get('source')
+            if src == 'shopeefood':
+                permanently_closed_shopee += 1
+            elif src == 'google_maps':
+                permanently_closed_gmaps += 1
+            else:
+                permanently_closed_other += 1
+            continue
+        active_foods.append(f)
+
+    print(f"  🧹 Hậu kiểm loại bỏ quán đóng cửa vĩnh viễn:")
+    print(f"     • Từ ShopeeFood (ngừng KD/không có món/trang không tồn tại): {permanently_closed_shopee} quán")
+    print(f"     • Từ Google Maps (CLOSED_PERMANENTLY/nhãn đóng vĩnh viễn): {permanently_closed_gmaps} quán")
+    print(f"     • Từ Blacklist IDs/Database khác: {permanently_closed_other} quán")
+    print(f"     => Đã loại bỏ tổng cộng: {permanently_closed_shopee + permanently_closed_gmaps + permanently_closed_other} quán rác.")
+    print(f"     => Số quán hoạt động hợp lệ được giữ lại: {len(active_foods)} quán.")
+
+    foods = active_foods
     total = len(foods)
-    print(f"  • Tổng số quán trong database: {total}")
 
     map_verified_count = 0
     map_invalid_count = 0
@@ -228,12 +304,12 @@ def main():
     if os.path.exists(VERSION_JSON_PATH):
         with open(VERSION_JSON_PATH, "r", encoding="utf-8") as f:
             v_data = json.load(f)
-        v_data['version'] = '3.7.8'
+        v_data['version'] = '3.7.9'
         v_data['total'] = len(foods)
         v_data['updatedAt'] = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())
         with open(VERSION_JSON_PATH, 'w', encoding='utf-8') as f:
             json.dump(v_data, f, ensure_ascii=False, indent=2)
-        print("  🏷️ Đã nâng phiên bản version.json lên v3.7.8")
+        print("  🏷️ Đã nâng phiên bản version.json lên v3.7.9")
 
 if __name__ == "__main__":
     main()

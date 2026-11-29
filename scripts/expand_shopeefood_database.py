@@ -232,6 +232,53 @@ def score_dish_moods(name, desc, section, price):
     best_mood = max(scores, key=scores.get)
     return scores, tags, best_mood
 
+def check_permanently_closed(food):
+    if not food:
+        return {'is_closed': False}
+
+    fid = food.get("id")
+    # Kiểm tra ID các quán đã xác nhận đóng cửa vĩnh viễn
+    if fid in [166, 660823, 1217226, 665845, 1226906]:
+        return {'is_closed': True, 'source': 'database', 'reason': f'Blacklisted closed restaurant ID {fid}'}
+
+    if food.get('isPermanentlyClosed') is True or food.get('isClosedPermanently') is True:
+        src = food.get('closedSource') or ('shopeefood' if food.get('isShopeeFood') else 'google_maps')
+        return {'is_closed': True, 'source': src, 'reason': 'Flag isPermanentlyClosed is True'}
+
+    # 1. Dấu hiệu Google Maps: CLOSED_PERMANENTLY / permanently_closed
+    gmaps_status = str(food.get("business_status") or food.get("gmapsStatus") or food.get("gmapsBusinessStatus") or "").upper()
+    if gmaps_status in ["CLOSED_PERMANENTLY", "PERMANENTLY_CLOSED"] or food.get("isPermanentlyClosedOnMaps") is True:
+        return {'is_closed': True, 'source': 'google_maps', 'reason': 'Google Maps: business_status CLOSED_PERMANENTLY'}
+
+    # 2. Dấu hiệu ShopeeFood: API/trang báo đóng vĩnh viễn, ngừng kinh doanh, không còn hoạt động, quán không có món bán hợp lệ
+    op = str(food.get("operatingStatus") or food.get("shopeeStatus") or food.get("status") or "").lower()
+    if op in ["permanently_closed", "closed_permanently", "out_of_business"] or food.get("isShopeePermanentlyClosed") is True or food.get("outOfBusiness") is True:
+        return {'is_closed': True, 'source': 'shopeefood', 'reason': f'ShopeeFood: operatingStatus {op}'}
+
+    # Quán ShopeeFood không có món bán hợp lệ kéo dài (menu rỗng và không có đánh giá)
+    if food.get("isShopeeFood") and isinstance(food.get("menu"), list) and len(food.get("menu")) == 0 and not food.get("ratingCount") and not food.get("reviewCount"):
+        return {'is_closed': True, 'source': 'shopeefood', 'reason': 'ShopeeFood: Quán không có món bán hợp lệ kéo dài (menu rỗng, 0 đánh giá)'}
+
+    name = str(food.get("name") or "") + " " + str(food.get("restaurant") or "")
+    addr = str(food.get("address") or "")
+    notice = str(food.get("notice") or food.get("operatingNotice") or food.get("message") or "")
+    ot_str = str(food.get("openTime") or "")
+    full_text = f"{name} {addr} {notice} {ot_str}".lower()
+
+    if "surf bar" in full_text:
+        return {'is_closed': False}
+
+    if "an lạc" in full_text and ("6 nguyễn lữ" in full_text or "6 nguyen lu" in full_text):
+        return {'is_closed': True, 'source': 'google_maps', 'reason': 'Google Maps: Cơm Chay An Lạc - 6 Nguyễn Lữ đã đóng cửa'}
+
+    if "closed_permanently" in full_text or "đóng cửa vĩnh viễn" in full_text or "permanently closed" in full_text:
+        return {'is_closed': True, 'source': 'google_maps', 'reason': 'Google Maps: Text label đóng cửa vĩnh viễn'}
+
+    if "ngừng kinh doanh" in full_text or "ngừng hoạt động vĩnh viễn" in full_text or "không còn hoạt động" in full_text or "trang không tồn tại" in full_text or "đã dẹp" in full_text or "trả mặt bằng" in full_text:
+        return {'is_closed': True, 'source': 'shopeefood', 'reason': 'ShopeeFood: Text notice ngừng kinh doanh / không còn hoạt động'}
+
+    return {'is_closed': False}
+
 def generate_default_menu(food):
     cat = food.get('category') or 'streetfood'
     rest_name = food.get('restaurant') or food.get('name') or ''
@@ -557,6 +604,34 @@ def main():
 
     print(f"  • Bổ sung từ live crawl & lịch sử: +{added_hist} quán")
     print(f"  • Tổng số quán hợp nhất sau Deduplication: {len(final_foods)}")
+
+    # HẬU KIỂM LOẠI BỎ QUÁN ĐÓNG CỬA VĨNH VIỄN (YÊU CẦU 2: TRÁNH RÁC DATABASE)
+    active_final_foods = []
+    permanently_closed_shopee = 0
+    permanently_closed_gmaps = 0
+    permanently_closed_other = 0
+
+    for f in final_foods:
+        closed_eval = check_permanently_closed(f)
+        if closed_eval['is_closed']:
+            src = closed_eval.get('source')
+            if src == 'shopeefood':
+                permanently_closed_shopee += 1
+            elif src == 'google_maps':
+                permanently_closed_gmaps += 1
+            else:
+                permanently_closed_other += 1
+            continue
+        active_final_foods.append(f)
+
+    print(f"\n🧹 HẬU KIỂM LOẠI BỎ QUÁN ĐÓNG CỬA VĨNH VIỄN TRƯỚC KHI LƯU VÀO DB:")
+    print(f"  • Từ ShopeeFood (ngừng KD/không có món/trang không tồn tại): {permanently_closed_shopee} quán")
+    print(f"  • Từ Google Maps (CLOSED_PERMANENTLY/nhãn đóng vĩnh viễn): {permanently_closed_gmaps} quán")
+    print(f"  • Từ Blacklist IDs/Database khác: {permanently_closed_other} quán")
+    print(f"  => Đã loại bỏ tổng cộng: {permanently_closed_shopee + permanently_closed_gmaps + permanently_closed_other} quán đóng cửa vĩnh viễn.")
+    print(f"  => Số quán hoạt động hợp lệ được lưu vào DB: {len(active_final_foods)} quán.")
+
+    final_foods = active_final_foods
 
     # 4. Tạo & chuẩn hóa Menu chi tiết (Cấp độ món ăn)
     print("\n🍽️ Đang chuẩn hóa danh sách món ăn chi tiết (Menu Items) cho toàn bộ quán...")

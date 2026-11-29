@@ -934,6 +934,22 @@ function prepareFoodForFastIndex(food) {
     }
   }
 
+  // Đánh giá giờ phục vụ & trạng thái mở cửa / đóng cửa theo giờ Việt Nam
+  const statusEval = typeof getRestaurantStatus === 'function'
+    ? getRestaurantStatus(food)
+    : (typeof window !== 'undefined' && window.getRestaurantStatus ? window.getRestaurantStatus(food) : null);
+
+  if (statusEval) {
+    food.isOpen = statusEval.isOpen;
+    food.isCurrentlyOpen = statusEval.isOpen;
+    food.isPermanentlyClosed = statusEval.isPermanentlyClosed || food.isPermanentlyClosed || false;
+    food.statusText = statusEval.statusText;
+    food.statusDetail = statusEval.detailText;
+    food._statusEval = statusEval;
+  } else {
+    food.isCurrentlyOpen = food.isOpen !== false;
+  }
+
   const name = String(food.name || '');
   const rest = String(food.restaurant || '');
   const cat = String(food.category || '');
@@ -2722,24 +2738,30 @@ class FoodApp {
 
     const validFoods = baseFoods.filter(f => {
       if (f.mapVerified === false || f.isGoogleMapValid === false || f.hasValidMap === false || f.unreliableLocation === true || f.isLocationUnverified === true) return false;
+      if (f.isPermanentlyClosed === true || (typeof window.isPermanentlyClosedRestaurant === 'function' && window.isPermanentlyClosedRestaurant(f))) return false;
       return typeof window.isValidQualityFood !== 'function' || window.isValidQualityFood(f);
     });
     const now = new Date();
 
-    const openCount = validFoods.filter(f => {
-      const st = window.getRestaurantStatus ? window.getRestaurantStatus(f, now) : { isOpen: true };
-      return st && st.isOpen;
-    }).length;
+    const openFoods = validFoods.filter(f => {
+      const st = window.getRestaurantStatus ? window.getRestaurantStatus(f, now) : { isOpen: f.isCurrentlyOpen !== false };
+      return st && st.isOpen && f.isCurrentlyOpen !== false;
+    });
 
-    const shopeeCount = validFoods.filter(f => {
-      return window.hasShopeeDelivery ? window.hasShopeeDelivery(f) : (f.isShopeeFood || f.hasShopeeDelivery === true);
-    }).length;
-
-    const highRatingCount = validFoods.filter(f => (f.rating || 0) >= 4.5).length;
+    const openCount = openFoods.length;
 
     const isOpenOnly = this.moodFilter?.openOnly !== false;
     const isShopeeOnly = Boolean(this.moodFilter?.shopeeOnly);
     const isHighRatingOnly = Boolean(this.moodFilter?.highRatingOnly);
+
+    // Tập quán đang xét duyệt theo bộ lọc mở cửa
+    const activeTargetFoods = isOpenOnly ? openFoods : validFoods;
+
+    const shopeeCount = activeTargetFoods.filter(f => {
+      return window.hasShopeeDelivery ? window.hasShopeeDelivery(f) : (f.isShopeeFood || f.hasShopeeDelivery === true);
+    }).length;
+
+    const highRatingCount = activeTargetFoods.filter(f => (f.rating || 0) >= 4.5).length;
 
     container.innerHTML = `
       <div class="space-y-1.5">
@@ -3397,18 +3419,21 @@ class FoodApp {
     }
 
     return baseFoods.filter(food => {
-      // BƯỚC 1: MÀNG LỌC CHUNG (BASE FILTER) - LOẠI BỎ QUÁN LỖI MAP / KHÔNG TÌM THẤY TRÊN GOOGLE MAPS
+      // BƯỚC 1: MÀNG LỌC CHUNG (BASE FILTER) - LOẠI BỎ QUÁN LỖI MAP / ĐÓNG CỬA VĨNH VIỄN
       if (food.mapVerified === false || food.isGoogleMapValid === false || food.hasValidMap === false || food.unreliableLocation === true || food.isLocationUnverified === true) {
+        return false;
+      }
+      if (food.isPermanentlyClosed === true || (typeof window.isPermanentlyClosedRestaurant === 'function' && window.isPermanentlyClosedRestaurant(food))) {
         return false;
       }
       if (typeof window.isValidQualityFood === 'function' && !window.isValidQualityFood(food)) {
         return false;
       }
 
-      // Quán chưa mở cửa thì ẩn đi
+      // Quán chưa mở cửa hoặc ngoài giờ thì ẩn đi (Mặc định ẩn quán ngoài giờ)
       if (filterState.openOnly !== false) {
-        const st = window.getRestaurantStatus ? window.getRestaurantStatus(food, now) : { isOpen: true };
-        if (!st || !st.isOpen) return false;
+        const st = window.getRestaurantStatus ? window.getRestaurantStatus(food, now) : { isOpen: food.isCurrentlyOpen !== false };
+        if (!st || !st.isOpen || food.isCurrentlyOpen === false) return false;
       }
 
       // 1. Loại món
@@ -3661,18 +3686,21 @@ class FoodApp {
 
     // Apply Filters (Lớp 4: Lọc điều kiện rẻ trước, tính nặng sau)
     let filteredFoods = baseFoods.filter(food => {
-      // BƯỚC 1: MÀNG LỌC CHUNG (BASE FILTER) - LOẠI BỎ QUÁN LỖI MAP / KHÔNG TÌM THẤY TRÊN GOOGLE MAPS
+      // BƯỚC 1: MÀNG LỌC CHUNG (BASE FILTER) - LOẠI BỎ QUÁN LỖI MAP / ĐÓNG CỬA VĨNH VIỄN
       if (food.mapVerified === false || food.isGoogleMapValid === false || food.hasValidMap === false || food.unreliableLocation === true || food.isLocationUnverified === true) {
+        return false;
+      }
+      if (food.isPermanentlyClosed === true || (typeof window.isPermanentlyClosedRestaurant === 'function' && window.isPermanentlyClosedRestaurant(food))) {
         return false;
       }
       if (typeof window.isValidQualityFood === 'function' && !window.isValidQualityFood(food)) {
         return false;
       }
 
-      // 2. Trạng thái quán mở cửa (Kiểm tra nhanh)
+      // 2. Trạng thái quán mở cửa (Mặc định ẩn quán ngoài giờ phục vụ)
       if (this.moodFilter?.openOnly !== false) {
-        const st = window.getRestaurantStatus ? window.getRestaurantStatus(food, now) : { isOpen: true };
-        if (!st || !st.isOpen) {
+        const st = window.getRestaurantStatus ? window.getRestaurantStatus(food, now) : { isOpen: food.isCurrentlyOpen !== false };
+        if (!st || !st.isOpen || food.isCurrentlyOpen === false) {
           return false;
         }
       }
@@ -3722,7 +3750,7 @@ class FoodApp {
       return true;
     });
 
-    // 5. Fallback Logic: Khi kết quả trả về < 5 món, tự động nới lỏng bộ lọc để luồng không bị đứt đoạn (vẫn chỉ giữ quán đang mở cửa)
+    // 5. Fallback Logic: Khi kết quả trả về < 5 món, tự động nới lỏng bộ lọc để luồng không bị đứt đoạn (vẫn chỉ giữ quán đang mở cửa & không đóng vĩnh viễn)
     let isRelaxedFallback = false;
     let fallbackNotice = "";
 
@@ -3734,14 +3762,18 @@ class FoodApp {
       const moodLabel = currentMoodObj ? currentMoodObj.label.toLowerCase() : 'tâm trạng';
       fallbackNotice = `Quanh đây đang hiếm món ${moodLabel}, FoodFinder mở rộng tìm kiếm thêm một chút cho bạn nhé!`;
 
-      // Mở rộng bán kính quét ra toàn bộ địa bàn thành phố (vẫn đảm bảo quán đang mở cửa)
+      // Mở rộng bán kính quét ra toàn bộ địa bàn thành phố (vẫn đảm bảo quán đang mở cửa & không đóng vĩnh viễn)
       const relaxedList = baseFoods.filter(food => {
+        if (food.mapVerified === false || food.isGoogleMapValid === false || food.hasValidMap === false || food.unreliableLocation === true || food.isLocationUnverified === true) return false;
+        if (food.isPermanentlyClosed === true || (typeof window.isPermanentlyClosedRestaurant === 'function' && window.isPermanentlyClosedRestaurant(food))) return false;
         if (typeof window.isValidQualityFood === 'function' && !window.isValidQualityFood(food)) {
           return false;
         }
-        const st = window.getRestaurantStatus ? window.getRestaurantStatus(food, now) : { isOpen: true };
-        if (!st || !st.isOpen) {
-          return false;
+        if (this.moodFilter?.openOnly !== false) {
+          const st = window.getRestaurantStatus ? window.getRestaurantStatus(food, now) : { isOpen: food.isCurrentlyOpen !== false };
+          if (!st || !st.isOpen || food.isCurrentlyOpen === false) {
+            return false;
+          }
         }
         if (activeMoodId && !this.doesFoodMatchMood(food, activeMoodId)) {
           return false;
@@ -3760,9 +3792,13 @@ class FoodApp {
         const existingIds = new Set(filteredFoods.map(f => f.id));
         const extraCandidates = baseFoods.filter(f => {
           if (!f || existingIds.has(f.id)) return false;
+          if (f.mapVerified === false || f.isGoogleMapValid === false || f.hasValidMap === false || f.unreliableLocation === true || f.isLocationUnverified === true) return false;
+          if (f.isPermanentlyClosed === true || (typeof window.isPermanentlyClosedRestaurant === 'function' && window.isPermanentlyClosedRestaurant(f))) return false;
           if (typeof window.isValidQualityFood === 'function' && !window.isValidQualityFood(f)) return false;
-          const st = window.getRestaurantStatus ? window.getRestaurantStatus(f, now) : { isOpen: true };
-          if (!st || !st.isOpen) return false;
+          if (this.moodFilter?.openOnly !== false) {
+            const st = window.getRestaurantStatus ? window.getRestaurantStatus(food, now) : { isOpen: f.isCurrentlyOpen !== false };
+            if (!st || !st.isOpen || f.isCurrentlyOpen === false) return false;
+          }
           return true;
         });
         extraCandidates.sort((a, b) => {
@@ -3774,9 +3810,15 @@ class FoodApp {
       }
     } else if (!hasSearch && filteredFoods.length < 5 && isZenMood) {
       // Đối với Thanh Tịnh: Tuyệt đối không lọt quán mặn hay cà phê/nước ép!
-      // Nếu ít quán đang mở cửa trong bán kính chọn, chỉ mở rộng sang các quán chay khác trong toàn thành phố
+      // Nếu ít quán đang mở cửa trong bán kính chọn, chỉ mở rộng sang các quán chay khác trong toàn thành phố (vẫn giữ quán đang mở cửa & không đóng vĩnh viễn)
       const allZenFoods = baseFoods.filter(food => {
+        if (food.mapVerified === false || food.isGoogleMapValid === false || food.hasValidMap === false || food.unreliableLocation === true || food.isLocationUnverified === true) return false;
+        if (food.isPermanentlyClosed === true || (typeof window.isPermanentlyClosedRestaurant === 'function' && window.isPermanentlyClosedRestaurant(food))) return false;
         if (typeof window.isValidQualityFood === 'function' && !window.isValidQualityFood(food)) return false;
+        if (this.moodFilter?.openOnly !== false) {
+          const st = window.getRestaurantStatus ? window.getRestaurantStatus(food, now) : { isOpen: food.isCurrentlyOpen !== false };
+          if (!st || !st.isOpen || food.isCurrentlyOpen === false) return false;
+        }
         return this.doesFoodMatchMood(food, activeMoodId);
       });
       if (allZenFoods.length > filteredFoods.length) {

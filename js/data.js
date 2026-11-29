@@ -313,6 +313,242 @@ function stripVietnameseAccents(str) {
     .trim();
 }
 
+// Chuẩn hóa múi giờ Việt Nam (UTC+07:00 / Asia/Ho_Chi_Minh) cho toàn bộ logic thời gian
+function getVietnamTime(baseDate = new Date()) {
+  try {
+    const vnString = baseDate.toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" });
+    const vnDate = new Date(vnString);
+    if (!isNaN(vnDate.getTime())) {
+      return {
+        hours: vnDate.getHours(),
+        minutes: vnDate.getMinutes(),
+        currentMinutes: vnDate.getHours() * 60 + vnDate.getMinutes(),
+        dayOfWeek: vnDate.getDay(),
+        dateObj: vnDate
+      };
+    }
+  } catch (e) {}
+  const d = (baseDate instanceof Date && !isNaN(baseDate.getTime())) ? baseDate : new Date();
+  const utcMillis = d.getTime() + (d.getTimezoneOffset() * 60000);
+  const vnDate = new Date(utcMillis + 7 * 3600000);
+  return {
+    hours: vnDate.getUTCHours(),
+    minutes: vnDate.getUTCMinutes(),
+    currentMinutes: vnDate.getUTCHours() * 60 + vnDate.getUTCMinutes(),
+    dayOfWeek: vnDate.getUTCDay(),
+    dateObj: vnDate
+  };
+}
+
+const PERMANENTLY_CLOSED_BLACKLIST = [
+  // Chi nhánh & quán đã đóng cửa tại Quy Nhơn / TTTM Go Kim Cúc
+  "cơm chay an lạc",
+  "com chay an lac",
+  "quán cơm chay an lạc",
+  "quan com chay an lac",
+  "chay an lạc",
+  "chay an lac",
+  "tocotoco & kem tràng tiền",
+  "tocotoco & kem trang tien",
+  "tocotoco - go kim cúc",
+  "tocotoco - go kim cuc",
+  "tocotoco go kim cúc",
+  "tocotoco go kim cuc",
+  "kem tràng tiền - go kim cúc",
+  "kem trang tien - go kim cuc",
+  "sandwich land - big c quy nhơn",
+  "sandwich land - big c",
+  "sandwich land",
+  "nhà hàng hứa ý đế chay",
+  "nhà hàng hứa ý đế",
+  "hứa ý đế chay",
+  "hứa ý đế",
+  "hua y de chay",
+  "hua y de",
+
+  // Các quán nhậu / bar / pub / ăn vặt đã giải thể hoặc sang nhượng
+  "royal club",
+  "diamond club",
+  "cali beer",
+  "top pub",
+  "win pub",
+  "the fellowship bar",
+  "come together bar",
+  "since 1988 pub",
+  "vip pub",
+  "style pub",
+  "karaoke ocean",
+  "dj cafe & karaoke",
+  "vương khang",
+  "vuong khang",
+  "con bò cười bbq",
+  "con bo cuoi bbq",
+  "bò cười bbq",
+  "đất võ",
+  "chị ba trà",
+  "chi ba tra",
+  "ăn vặt ngô mây",
+  "an vat ngo may"
+];
+
+const NON_DINING_KEYWORDS = [
+  "\\bclub\\b", "\\bkaraoke\\b", "\\bbida\\b", "\\bbilliards\\b",
+  "\\bmassage\\b", "\\bspa\\b", "\\bhotel\\b", "\\bkhách sạn\\b", "\\bnhà nghỉ\\b", "\\bmotel\\b", "\\bhomestay\\b",
+  "\\bresort\\b", "\\bpharmacy\\b", "\\bnhà thuốc\\b", "\\bvũ trường\\b", "\\bnail\\b", "\\bsalon\\b", "\\bhớt tóc\\b",
+  "\\bgym\\b", "\\byoga\\b"
+];
+
+const PERMANENTLY_CLOSED_KEYWORDS = [
+  "đóng cửa vĩnh viễn",
+  "bị đóng vĩnh viễn",
+  "đã đóng cửa",
+  "đóng cửa",
+  "tạm nghỉ",
+  "tạm ngừng",
+  "tạm ngưng",
+  "nghỉ bán vĩnh viễn",
+  "nghỉ bán",
+  "nghỉ hẳn",
+  "ngừng hoạt động",
+  "ngừng kinh doanh",
+  "ngưng kinh doanh",
+  "ngưng hoạt động",
+  "ngưng phục vụ",
+  "không còn hoạt động",
+  "không còn bán",
+  "hết hoạt động",
+  "chuyển địa điểm",
+  "đã chuyển địa điểm",
+  "dời địa điểm",
+  "dời đi",
+  "trả mặt bằng",
+  "sang quán",
+  "sang nhượng",
+  "thanh lý quán",
+  "dẹp tiệm",
+  "đã dẹp",
+  "permanently closed",
+  "closed permanently",
+  "out of business",
+  "quán tạm nghỉ",
+  "quán đã đóng cửa"
+];
+
+// Nhận diện quán đóng cửa vĩnh viễn theo nguồn (ShopeeFood / Google Maps / Database / Keywords)
+function getPermanentlyClosedStatus(food) {
+  if (!food) return { isClosed: false };
+
+  const fid = food.id;
+  // Kiểm tra ID các quán đã xác nhận đóng cửa vĩnh viễn
+  if (fid === 166 || fid === 660823 || fid === 1217226 || fid === 665845 || fid === 1226906) {
+    return { isClosed: true, source: 'database', reason: `Quán ID ${fid} nằm trong danh sách đen đóng cửa vĩnh viễn` };
+  }
+
+  // 1. Dấu hiệu từ Google Maps: CLOSED_PERMANENTLY / permanently_closed
+  const gmapsStatus = String(food.business_status || food.gmapsStatus || food.gmapsBusinessStatus || "").toUpperCase();
+  if (
+    gmapsStatus === "CLOSED_PERMANENTLY" ||
+    gmapsStatus === "PERMANENTLY_CLOSED" ||
+    food.isPermanentlyClosedOnMaps === true
+  ) {
+    return { isClosed: true, source: 'google_maps', reason: 'Google Maps: business_status CLOSED_PERMANENTLY' };
+  }
+
+  // 2. Dấu hiệu từ ShopeeFood: API/trang báo đóng vĩnh viễn, ngừng kinh doanh, không còn hoạt động, quán không có món bán hợp lệ
+  const opStatus = String(food.operatingStatus || food.shopeeStatus || food.status || "").toLowerCase();
+  if (
+    opStatus === "permanently_closed" ||
+    opStatus === "closed_permanently" ||
+    opStatus === "out_of_business" ||
+    food.isShopeePermanentlyClosed === true ||
+    food.outOfBusiness === true
+  ) {
+    return { isClosed: true, source: 'shopeefood', reason: `ShopeeFood: operatingStatus ${opStatus}` };
+  }
+
+  if (food.isPermanentlyClosed === true || food.isClosedPermanently === true) {
+    const src = food.closedSource || (food.source === 'ShopeeFood' || food.isShopeeFood ? 'shopeefood' : 'google_maps');
+    return { isClosed: true, source: src, reason: 'Cờ isPermanentlyClosed = true' };
+  }
+
+  // Quán ShopeeFood không có món bán hợp lệ kéo dài (menu rỗng và không có đánh giá)
+  if (food.isShopeeFood && Array.isArray(food.menu) && food.menu.length === 0 && !food.ratingCount && !food.reviewCount && !food.totalReviews) {
+    return { isClosed: true, source: 'shopeefood', reason: 'ShopeeFood: Quán không có món bán hợp lệ kéo dài (menu rỗng, 0 đánh giá)' };
+  }
+
+  const rest = String(food.restaurant || "").toLowerCase();
+  const name = String(food.name || "").toLowerCase();
+  const desc = String(food.description || "").toLowerCase();
+  const openTime = String(food.openTime || "").toLowerCase();
+  const address = String(food.address || "").toLowerCase();
+  const deliveryPromo = String(food.deliveryPromo || "").toLowerCase();
+  const notice = String(food.notice || food.operatingNotice || food.message || "").toLowerCase();
+  const combined = `${rest} ${name} ${desc} ${openTime} ${address} ${deliveryPromo} ${notice}`;
+  const unaccented = typeof stripVietnameseAccents === 'function' ? stripVietnameseAccents(combined) : combined;
+
+  // Cho phép Surf Bar vì là quán cafe view biển nổi tiếng Quy Nhơn
+  if (rest.includes("surf bar") || name.includes("surf bar") || unaccented.includes("surf bar")) {
+    return { isClosed: false };
+  }
+
+  // Quán Cơm Chay An Lạc - 6 Nguyễn Lữ đã đóng vĩnh viễn trên thực tế và Google Maps
+  if ((rest.includes("an lạc") || rest.includes("an lac") || name.includes("an lạc") || name.includes("an lac")) &&
+      (address.includes("6 nguyễn lữ") || address.includes("6 nguyen lu") || unaccented.includes("6 nguyen lu"))) {
+    return { isClosed: true, source: 'google_maps', reason: 'Google Maps: Cơm Chay An Lạc - 6 Nguyễn Lữ đã đóng cửa' };
+  }
+
+  // Kiểm tra blacklist tên quán
+  if (typeof PERMANENTLY_CLOSED_BLACKLIST !== 'undefined') {
+    for (const b of PERMANENTLY_CLOSED_BLACKLIST) {
+      const unaccentedB = typeof stripVietnameseAccents === 'function' ? stripVietnameseAccents(b) : b;
+      if (rest.includes(b) || name.includes(b) || unaccented.includes(unaccentedB)) {
+        return { isClosed: true, source: 'database', reason: `Quán thuộc blacklist: ${b}` };
+      }
+    }
+  }
+
+  // Dấu hiệu đóng vĩnh viễn dạng văn bản từ Google Maps
+  if (
+    combined.includes("closed_permanently") ||
+    combined.includes("đóng cửa vĩnh viễn") ||
+    unaccented.includes("dong cua vinh vien") ||
+    combined.includes("permanently closed")
+  ) {
+    return { isClosed: true, source: 'google_maps', reason: 'Google Maps: Nhãn đóng cửa vĩnh viễn / permanently closed' };
+  }
+
+  // Dấu hiệu đóng vĩnh viễn dạng văn bản từ ShopeeFood
+  if (
+    combined.includes("ngừng kinh doanh") ||
+    unaccented.includes("ngung kinh doanh") ||
+    combined.includes("ngừng hoạt động vĩnh viễn") ||
+    unaccented.includes("ngung hoat dong vinh vien") ||
+    combined.includes("không còn hoạt động") ||
+    unaccented.includes("khong con hoat dong") ||
+    combined.includes("trang không tồn tại") ||
+    unaccented.includes("trang khong ton tai") ||
+    combined.includes("đã dẹp") ||
+    combined.includes("trả mặt bằng")
+  ) {
+    return { isClosed: true, source: 'shopeefood', reason: 'ShopeeFood: Thông báo ngừng kinh doanh / không còn hoạt động / trang không tồn tại' };
+  }
+
+  if (typeof NON_DINING_KEYWORDS !== 'undefined') {
+    for (const pat of NON_DINING_KEYWORDS) {
+      if (new RegExp(pat, "i").test(combined) || new RegExp(pat, "i").test(unaccented)) {
+        return { isClosed: true, source: 'database', reason: `Địa điểm không thuộc ẩm thực: ${pat}` };
+      }
+    }
+  }
+
+  return { isClosed: false };
+}
+
+function isPermanentlyClosedRestaurant(food) {
+  const res = getPermanentlyClosedStatus(food);
+  return Boolean(res && res.isClosed);
+}
+
 // Restaurant Open/Close status checker (Hỗ trợ nhận cả object quán ăn food hoặc chuỗi openTime)
 function getRestaurantStatus(input, now = new Date()) {
   let openTimeString = "";
@@ -343,9 +579,10 @@ function getRestaurantStatus(input, now = new Date()) {
     }
   }
 
-  // 1. Kiểm tra trực tiếp xem quán đã đóng cửa vĩnh viễn / giải thể / ngừng kinh doanh trên ShopeeFood
+  // 1. Kiểm tra trực tiếp xem quán đã đóng cửa vĩnh viễn (ShopeeFood hoặc Google Maps)
   if (food) {
-    if (typeof isPermanentlyClosedRestaurant === 'function' && isPermanentlyClosedRestaurant(food)) {
+    const permStatus = getPermanentlyClosedStatus(food);
+    if (permStatus.isClosed) {
       return {
         isOpen: false,
         isPermanentlyClosed: true,
@@ -353,38 +590,54 @@ function getRestaurantStatus(input, now = new Date()) {
         openStr: "",
         closeStr: "",
         statusText: "Đã đóng cửa",
-        detailText: "Quán đã đóng cửa / ngừng hoạt động",
-        fullText: "Đã đóng cửa • Ngừng hoạt động"
-      };
-    }
-    if (food.isPermanentlyClosed || food.isClosedPermanently || food.isClosed === true) {
-      return {
-        isOpen: false,
-        isPermanentlyClosed: true,
-        openTime: openTimeString,
-        openStr: "",
-        closeStr: "",
-        statusText: "Đã đóng cửa",
-        detailText: "Quán đã đóng cửa vĩnh viễn",
-        fullText: "Đã đóng cửa • Ngừng kinh doanh"
-      };
-    }
-    const op = String(food.operatingStatus || "").toLowerCase();
-    if (op === "permanently_closed" || op === "closed_permanently" || op === "closed" || op === "inactive" || op === "paused") {
-      return {
-        isOpen: false,
-        isPermanentlyClosed: op.includes("permanently"),
-        openTime: openTimeString,
-        openStr: "",
-        closeStr: "",
-        statusText: "Đã đóng cửa",
-        detailText: "Quán tạm nghỉ / Đã đóng cửa",
-        fullText: "Đã đóng cửa • Tạm ngưng"
+        detailText: "Đóng cửa vĩnh viễn",
+        fullText: "Đã đóng cửa • Ngừng kinh doanh",
+        source: permStatus.source || "permanently_closed"
       };
     }
   }
 
-  // 2. Kiểm tra nếu chuỗi openTime chứa từ khóa đóng cửa / tạm nghỉ / ngừng nhận đơn
+  // 2. ƯU TIÊN TÍN HIỆU TRẠNG THÁI TRỰC TIẾP TỪ SHOPEEFOOD / NGUỒN DỮ LIỆU
+  // Nếu nguồn quét báo trạng thái đóng cửa/ngoài giờ (như thông báo Ngoài giờ phục vụ của quán, Đã đóng,
+  // hoặc cờ isOpen === false / status === 'closed' / outOfService === true),
+  // đánh dấu isCurrentlyOpen = false — kể cả khi khung giờ hiển thị chung ghi mặc định 07:30 - 22:30.
+  if (food) {
+    const op = String(food.operatingStatus || "").toLowerCase();
+    const st = String(food.status || "").toLowerCase();
+    const shopeeSt = String(food.shopeeStatus || "").toLowerCase();
+    const notice = String(food.notice || food.operatingNotice || food.message || food.statusText || "").toLowerCase();
+
+    const isDirectClosed = 
+      food.outOfService === true ||
+      food.shopeeOutOfService === true ||
+      food.isOpen === false ||
+      food.isCurrentlyOpen === false ||
+      food.shopeeIsOpen === false ||
+      food.isClosed === true ||
+      op === "closed" || op === "paused" || op === "inactive" || op === "out_of_service" ||
+      st === "closed" || st === "paused" || st === "inactive" || st === "out_of_service" ||
+      shopeeSt === "closed" || shopeeSt === "paused" || shopeeSt === "out_of_service" ||
+      notice.includes("ngoài giờ phục vụ") || notice.includes("ngoai gio phuc vu") ||
+      notice.includes("ngoài giờ hoạt động") || notice.includes("ngoai gio hoat dong") ||
+      notice.includes("tạm nghỉ") || notice.includes("tạm ngưng") || notice.includes("đã đóng") ||
+      notice.includes("nghỉ bán") || notice.includes("ngừng nhận đơn") || notice.includes("hết món hôm nay");
+
+    if (isDirectClosed) {
+      return {
+        isOpen: false,
+        isPermanentlyClosed: false,
+        openTime: openTimeString,
+        openStr: "",
+        closeStr: "",
+        statusText: "Đã đóng cửa",
+        detailText: "Ngoài giờ phục vụ",
+        fullText: "Đã đóng cửa • Ngoài giờ phục vụ",
+        source: "direct_status"
+      };
+    }
+  }
+
+  // 3. Kiểm tra chuỗi openTime chứa từ khóa đóng cửa / tạm nghỉ
   const lowerTime = openTimeString.toLowerCase();
   if (
     lowerTime.includes("đóng cửa") || 
@@ -392,6 +645,7 @@ function getRestaurantStatus(input, now = new Date()) {
     lowerTime.includes("nghỉ bán") || 
     lowerTime.includes("ngừng hoạt động") || 
     lowerTime.includes("ngừng kinh doanh") || 
+    lowerTime.includes("ngoài giờ") ||
     lowerTime.includes("closed") ||
     lowerTime.includes("00:00 - 00:00")
   ) {
@@ -403,19 +657,8 @@ function getRestaurantStatus(input, now = new Date()) {
       closeStr: "",
       statusText: "Đã đóng cửa",
       detailText: "Quán tạm nghỉ / Đóng cửa",
-      fullText: "Đã đóng cửa • Tạm nghỉ"
-    };
-  }
-
-  if (!openTimeString || typeof openTimeString !== 'string') {
-    return {
-      isOpen: true,
-      openTime: "08:00 - 22:00",
-      openStr: "08:00",
-      closeStr: "22:00",
-      statusText: "Đang mở cửa",
-      detailText: "Đóng lúc 22:00",
-      fullText: "Đang mở cửa • Đóng lúc 22:00"
+      fullText: "Đã đóng cửa • Tạm nghỉ",
+      source: "text_keyword"
     };
   }
 
@@ -426,66 +669,89 @@ function getRestaurantStatus(input, now = new Date()) {
     return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
   };
 
-  // Tách các ca hoạt động (hỗ trợ nhiều ca phân tách bởi dấu phẩy, chấm phẩy, |, hoặc 'và')
-  // Ví dụ: "05:00 - 10:00, 16:00 - 21:30"
-  const rawIntervals = openTimeString.split(/[,;&|]|\bvà\b/i).map(s => s.trim()).filter(Boolean);
+  // 4. Đối chiếu với khung giờ mở cửa (openingHours / timeSlots)
+  // Hỗ trợ nhiều khung giờ trong ngày (ví dụ mở sáng 06:30 - 10:30 và chiều 16:00 - 21:30, hoặc mở qua đêm 18:00 - 02:00 sáng hôm sau).
   const intervals = [];
 
-  for (const raw of rawIntervals) {
-    const parts = raw.split('-').map(s => s.trim());
-    if (parts.length >= 2) {
-      const openMinutes = parseMinutes(parts[0]);
-      const closeMinutes = parseMinutes(parts[1]);
+  // 4.1. Hỗ trợ mảng timeSlots từ API ShopeeFood / Database
+  if (food && Array.isArray(food.timeSlots) && food.timeSlots.length > 0) {
+    for (const slot of food.timeSlots) {
+      const fromStr = slot.from || slot.start || slot.open;
+      const toStr = slot.to || slot.end || slot.close;
+      const openMinutes = parseMinutes(fromStr);
+      const closeMinutes = parseMinutes(toStr);
       if (openMinutes !== null && closeMinutes !== null) {
-        intervals.push({
-          openMinutes,
-          closeMinutes,
-          openStr: parts[0],
-          closeStr: parts[1]
-        });
+        intervals.push({ openMinutes, closeMinutes, openStr: fromStr, closeStr: toStr });
       }
     }
   }
 
+  // 4.2. Phân tích chuỗi openTimeString (hỗ trợ nhiều ca phân tách bởi dấu phẩy, chấm phẩy, |, hoặc 'và')
+  if (intervals.length === 0 && openTimeString && typeof openTimeString === 'string') {
+    const rawIntervals = openTimeString.split(/[,;&|]|\bvà\b/i).map(s => s.trim()).filter(Boolean);
+    for (const raw of rawIntervals) {
+      const parts = raw.split('-').map(s => s.trim());
+      if (parts.length >= 2) {
+        const openMinutes = parseMinutes(parts[0]);
+        const closeMinutes = parseMinutes(parts[1]);
+        if (openMinutes !== null && closeMinutes !== null) {
+          intervals.push({
+            openMinutes,
+            closeMinutes,
+            openStr: parts[0],
+            closeStr: parts[1]
+          });
+        }
+      }
+    }
+  }
+
+  // Nếu không có khung giờ cụ thể -> đánh dấu isCurrentlyOpen = false
   if (intervals.length === 0) {
     return {
-      isOpen: true,
+      isOpen: false,
+      isPermanentlyClosed: false,
       openTime: openTimeString,
       openStr: "",
       closeStr: "",
-      statusText: "Đang mở cửa",
-      detailText: openTimeString,
-      fullText: `Đang mở cửa • ${openTimeString}`
+      statusText: "Đã đóng cửa",
+      detailText: "Chưa rõ khung giờ phục vụ",
+      fullText: "Đã đóng cửa • Chưa rõ khung giờ",
+      source: "no_schedule"
     };
   }
 
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  // Tính theo múi giờ địa phương Việt Nam (+07:00 / Asia/Ho_Chi_Minh)
+  const vn = getVietnamTime(now);
+  const currentMinutes = vn.currentMinutes;
 
-  // 1. Kiểm tra xem hiện tại có nằm trong ca mở cửa nào không
+  // 4.3. Kiểm tra xem hiện tại có nằm trong ca mở cửa nào không
   for (const inv of intervals) {
     let inside = false;
     if (inv.closeMinutes > inv.openMinutes) {
+      // Ca bình thường trong ngày: ví dụ 06:30 - 10:30
       inside = currentMinutes >= inv.openMinutes && currentMinutes < inv.closeMinutes;
     } else {
-      // Ca đêm qua ngày hôm sau: ví dụ 17:00 - 02:00
+      // Ca đêm qua ngày hôm sau: ví dụ 18:00 - 02:00 sáng hôm sau
       inside = currentMinutes >= inv.openMinutes || currentMinutes < inv.closeMinutes;
     }
 
     if (inside) {
       return {
         isOpen: true,
+        isPermanentlyClosed: false,
         openTime: openTimeString,
         openStr: inv.openStr,
         closeStr: inv.closeStr,
         statusText: "Đang mở cửa",
         detailText: `Đóng lúc ${inv.closeStr}`,
-        fullText: `Đang mở cửa • Đóng lúc ${inv.closeStr}`
+        fullText: `Đang mở cửa • Đóng lúc ${inv.closeStr}`,
+        source: "schedule"
       };
     }
   }
 
-  // 2. Không nằm trong ca nào -> Đã đóng cửa
-  // Tìm ca tiếp theo trong ngày
+  // 4.4. Giờ hiện tại nằm ngoài các khung giờ mở cửa hôm nay -> isCurrentlyOpen = false
   const upcoming = intervals.filter(inv => inv.openMinutes > currentMinutes).sort((a, b) => a.openMinutes - b.openMinutes);
   let nextOpenStr = "";
   let nextOpenTime = "";
@@ -493,7 +759,6 @@ function getRestaurantStatus(input, now = new Date()) {
     nextOpenStr = `Mở lại lúc ${upcoming[0].openStr}`;
     nextOpenTime = upcoming[0].openStr;
   } else {
-    // Sáng mai mở ca đầu tiên
     const sortedAll = [...intervals].sort((a, b) => a.openMinutes - b.openMinutes);
     nextOpenStr = `Mở lúc ${sortedAll[0].openStr}`;
     nextOpenTime = sortedAll[0].openStr;
@@ -501,16 +766,21 @@ function getRestaurantStatus(input, now = new Date()) {
 
   return {
     isOpen: false,
+    isPermanentlyClosed: false,
     openTime: openTimeString,
     openStr: nextOpenTime,
     closeStr: intervals[intervals.length - 1].closeStr,
     statusText: "Đã đóng cửa",
     detailText: nextOpenStr,
-    fullText: `Đã đóng cửa • ${nextOpenStr}`
+    fullText: `Đã đóng cửa • ${nextOpenStr}`,
+    source: "schedule"
   };
 }
 
 if (typeof window !== 'undefined') {
+  window.getVietnamTime = getVietnamTime;
+  window.getPermanentlyClosedStatus = getPermanentlyClosedStatus;
+  window.isPermanentlyClosedRestaurant = isPermanentlyClosedRestaurant;
   window.getRestaurantStatus = getRestaurantStatus;
 }
 
@@ -850,145 +1120,6 @@ if (typeof window !== 'undefined') {
       }
     }
   }, true);
-}
-
-
-const PERMANENTLY_CLOSED_BLACKLIST = [
-  // Chi nhánh & quán đã đóng cửa tại Quy Nhơn / TTTM Go Kim Cúc
-  "cơm chay an lạc",
-  "com chay an lac",
-  "quán cơm chay an lạc",
-  "quan com chay an lac",
-  "chay an lạc",
-  "chay an lac",
-  "tocotoco & kem tràng tiền",
-  "tocotoco & kem trang tien",
-  "tocotoco - go kim cúc",
-  "tocotoco - go kim cuc",
-  "tocotoco go kim cúc",
-  "tocotoco go kim cuc",
-  "kem tràng tiền - go kim cúc",
-  "kem trang tien - go kim cuc",
-  "sandwich land - big c quy nhơn",
-  "sandwich land - big c",
-  "sandwich land",
-  "nhà hàng hứa ý đế chay",
-  "nhà hàng hứa ý đế",
-  "hứa ý đế chay",
-  "hứa ý đế",
-  "hua y de chay",
-  "hua y de",
-
-  // Các quán nhậu / bar / pub / ăn vặt đã giải thể hoặc sang nhượng
-  "royal club",
-  "diamond club",
-  "cali beer",
-  "top pub",
-  "win pub",
-  "the fellowship bar",
-  "come together bar",
-  "since 1988 pub",
-  "vip pub",
-  "style pub",
-  "karaoke ocean",
-  "dj cafe & karaoke",
-  "vương khang",
-  "vuong khang",
-  "con bò cười bbq",
-  "con bo cuoi bbq",
-  "bò cười bbq",
-  "đất võ",
-  "chị ba trà",
-  "chi ba tra",
-  "ăn vặt ngô mây",
-  "an vat ngo may"
-];
-
-const NON_DINING_KEYWORDS = [
-  "\\bclub\\b", "\\bkaraoke\\b", "\\bbida\\b", "\\bbilliards\\b",
-  "\\bmassage\\b", "\\bspa\\b", "\\bhotel\\b", "\\bkhách sạn\\b", "\\bnhà nghỉ\\b", "\\bmotel\\b", "\\bhomestay\\b",
-  "\\bresort\\b", "\\bpharmacy\\b", "\\bnhà thuốc\\b", "\\bvũ trường\\b", "\\bnail\\b", "\\bsalon\\b", "\\bhớt tóc\\b",
-  "\\bgym\\b", "\\byoga\\b"
-];
-
-const PERMANENTLY_CLOSED_KEYWORDS = [
-  "đóng cửa vĩnh viễn",
-  "bị đóng vĩnh viễn",
-  "đã đóng cửa",
-  "đóng cửa",
-  "tạm nghỉ",
-  "tạm ngừng",
-  "tạm ngưng",
-  "nghỉ bán vĩnh viễn",
-  "nghỉ bán",
-  "nghỉ hẳn",
-  "ngừng hoạt động",
-  "ngừng kinh doanh",
-  "ngưng kinh doanh",
-  "ngưng hoạt động",
-  "ngưng phục vụ",
-  "không còn hoạt động",
-  "không còn bán",
-  "hết hoạt động",
-  "chuyển địa điểm",
-  "đã chuyển địa điểm",
-  "dời địa điểm",
-  "dời đi",
-  "trả mặt bằng",
-  "sang quán",
-  "sang nhượng",
-  "thanh lý quán",
-  "dẹp tiệm",
-  "đã dẹp",
-  "permanently closed",
-  "closed permanently",
-  "out of business",
-  "quán tạm nghỉ",
-  "quán đã đóng cửa"
-];
-
-function isPermanentlyClosedRestaurant(food) {
-  if (!food) return false;
-  // Kiểm tra id cụ thể của các quán đã xác nhận đóng cửa vĩnh viễn (bao gồm Quán Cơm Chay An Lạc ID 166 / 660823)
-  if (food.id === 166 || food.id === 660823 || food.id === 1217226 || food.id === 665845 || food.id === 1226906) return true;
-  if (food.isPermanentlyClosed || food.isClosedPermanently) return true;
-  if (food.isClosed === true) return true;
-
-  const op = String(food.operatingStatus || "").toLowerCase();
-  if (op === "permanently_closed" || op === "closed_permanently" || op === "closed" || op === "inactive" || op === "paused") {
-    return true;
-  }
-
-  const rest = String(food.restaurant || "").toLowerCase();
-  const name = String(food.name || "").toLowerCase();
-  const desc = String(food.description || "").toLowerCase();
-  const openTime = String(food.openTime || "").toLowerCase();
-  const address = String(food.address || "").toLowerCase();
-  const deliveryPromo = String(food.deliveryPromo || "").toLowerCase();
-  const combined = `${rest} ${name} ${desc} ${openTime} ${address} ${deliveryPromo}`;
-  const unaccented = typeof stripVietnameseAccents === 'function' ? stripVietnameseAccents(combined) : combined;
-
-  // Cho phép Surf Bar vì là quán cafe view biển nổi tiếng Quy Nhơn
-  if (rest.includes("surf bar") || name.includes("surf bar") || unaccented.includes("surf bar")) return false;
-
-  // Quán Cơm Chay An Lạc - 6 Nguyễn Lữ đã đóng vĩnh viễn trên thực tế và Google Maps
-  if ((rest.includes("an lạc") || rest.includes("an lac") || name.includes("an lạc") || name.includes("an lac")) &&
-      (address.includes("6 nguyễn lữ") || address.includes("6 nguyen lu") || unaccented.includes("6 nguyen lu"))) {
-    return true;
-  }
-
-  for (const b of PERMANENTLY_CLOSED_BLACKLIST) {
-    const unaccentedB = typeof stripVietnameseAccents === 'function' ? stripVietnameseAccents(b) : b;
-    if (rest.includes(b) || name.includes(b) || unaccented.includes(unaccentedB)) return true;
-  }
-  for (const kw of PERMANENTLY_CLOSED_KEYWORDS) {
-    const unaccentedKw = typeof stripVietnameseAccents === 'function' ? stripVietnameseAccents(kw) : kw;
-    if (combined.includes(kw) || unaccented.includes(unaccentedKw)) return true;
-  }
-  for (const pat of NON_DINING_KEYWORDS) {
-    if (new RegExp(pat, "i").test(combined) || new RegExp(pat, "i").test(unaccented)) return true;
-  }
-  return false;
 }
 
 function calculateDistanceKm(lat1, lon1, lat2, lon2) {
@@ -222129,212 +222260,6 @@ const APP_DATA = {
       "isLocationUnverified": false
     },
     {
-      "id": 1217226,
-      "cityId": "quynhon",
-      "cityName": "Quy Nhơn",
-      "restaurant": "TOCOTOCO & Kem Tràng Tiền - Go Kim Cúc",
-      "name": "TOCOTOCO & Kem Tràng Tiền - Go Kim Cúc",
-      "address": "Tầng 2 TTTM Go Kim Cúc, Đường 1D, P. Ghềnh Ráng",
-      "district": "Tp. Quy Nhơn",
-      "distance": 1.2,
-      "distanceText": "Cách bạn ~1km",
-      "priceRange": "25.000đ - 65.000đ",
-      "priceMin": 25000,
-      "priceMax": 65000,
-      "rating": 4.4,
-      "reviewCount": 17,
-      "likesCount": 51,
-      "commentsCount": 4,
-      "openTime": "07:30 - 22:30",
-      "category": "streetfood",
-      "source": "ShopeeFood",
-      "sourceIcon": "🛍️",
-      "latitude": 13.7545899,
-      "longitude": 109.2079109,
-      "lat": 13.7545899,
-      "lng": 109.2079109,
-      "moodIds": [
-        "craving",
-        "snack"
-      ],
-      "tags": [
-        "#ShopeeFood",
-        "#GiaoNhanh",
-        "#streetfood"
-      ],
-      "image": "https://down-vn.img.susercontent.com/vn-11134513-7r98o-lxhmgruzfkrf6e@resize_ss640x400",
-      "description": "Quán TOCOTOCO & Kem Tràng Tiền - Go Kim Cúc tại Tầng 2 TTTM Go Kim Cúc, Đường 1D, P. Ghềnh Ráng, phục vụ giao hàng nhanh ShopeeFood Quy Nhơn.",
-      "recommendReason": "Quán được cộng đồng ẩm thực Quy Nhơn yêu thích trên ShopeeFood.",
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/tocotoco-kem-trang-tien-go-kim-cuc",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=TOCOTOCO%20%26%20Kem%20Tr%C3%A0ng%20Ti%E1%BB%81n%20-%20Go%20Kim%20C%C3%BAc",
-      "deliveryTime": "15-25 phút",
-      "deliveryFee": "15.000đ",
-      "deliveryFeeVal": 15000,
-      "deliveryPromo": "Giảm 15k đơn từ 60k",
-      "deliveryRating": 4.4,
-      "gmapsVerified": true,
-      "attributes": [
-        "crunchy",
-        "salty",
-        "heavy"
-      ],
-      "menu": [
-        {
-          "item_id": "1217226_1",
-          "store_id": 1217226,
-          "store_name": "TOCOTOCO & Kem Tràng Tiền - Go Kim Cúc",
-          "name": "Trà Sữa Trân Châu Hoàng Gia",
-          "price": 35000,
-          "price_formatted": "35.000đ",
-          "description": "Trà đậm vị hòa quyện sữa béo ngậy kèm trân châu đen dẻo thơm",
-          "category_section": "Trà Sữa",
-          "image_url": "https://down-vn.img.susercontent.com/vn-11134513-7r98o-lxhmgruzfkrf6e@resize_ss640x400",
-          "is_available": true,
-          "mood_scores": {
-            "craving": 10,
-            "comfort": 40,
-            "stress": 40,
-            "sweet": 100,
-            "snack": 40,
-            "refreshing": 40,
-            "hangout": 40,
-            "zen": 40,
-            "budget": 50
-          },
-          "mood_tags": [
-            "#sweet"
-          ],
-          "best_mood": "sweet",
-          "source": "ShopeeFood"
-        },
-        {
-          "item_id": "1217226_2",
-          "store_id": 1217226,
-          "store_name": "TOCOTOCO & Kem Tràng Tiền - Go Kim Cúc",
-          "name": "Trà Đào Cam Sả Tươi Mát",
-          "price": 32000,
-          "price_formatted": "32.000đ",
-          "description": "Miếng đào giòn ngọt kết hợp vị sả cam thơm nức mũi",
-          "category_section": "Trà Trái Cây",
-          "image_url": "https://down-vn.img.susercontent.com/vn-11134513-7r98o-lxhmgruzfkrf6e@resize_ss640x400",
-          "is_available": true,
-          "mood_scores": {
-            "craving": 40,
-            "comfort": 40,
-            "stress": 40,
-            "sweet": 75,
-            "snack": 40,
-            "refreshing": 100,
-            "hangout": 40,
-            "zen": 40,
-            "budget": 50
-          },
-          "mood_tags": [
-            "#refreshing"
-          ],
-          "best_mood": "refreshing",
-          "source": "ShopeeFood"
-        },
-        {
-          "item_id": "1217226_3",
-          "store_id": 1217226,
-          "store_name": "TOCOTOCO & Kem Tràng Tiền - Go Kim Cúc",
-          "name": "Sữa Tươi Trân Châu Đường Đen",
-          "price": 38000,
-          "price_formatted": "38.000đ",
-          "description": "Đường đen organic nấu dẻo sóng sánh cùng sữa tươi thanh trùng",
-          "category_section": "Sữa Tươi",
-          "image_url": "https://down-vn.img.susercontent.com/vn-11134513-7r98o-lxhmgruzfkrf6e@resize_ss640x400",
-          "is_available": true,
-          "mood_scores": {
-            "craving": 40,
-            "comfort": 40,
-            "stress": 40,
-            "sweet": 100,
-            "snack": 40,
-            "refreshing": 40,
-            "hangout": 40,
-            "zen": 40,
-            "budget": 50
-          },
-          "mood_tags": [
-            "#sweet"
-          ],
-          "best_mood": "sweet",
-          "source": "ShopeeFood"
-        },
-        {
-          "item_id": "1217226_4",
-          "store_id": 1217226,
-          "store_name": "TOCOTOCO & Kem Tràng Tiền - Go Kim Cúc",
-          "name": "Trà Vải Lài Hạt Sen Thanh Nhẹ",
-          "price": 35000,
-          "price_formatted": "35.000đ",
-          "description": "Hương lài tinh tế, trái vải ngọt mọng và hạt sen bùi bùi",
-          "category_section": "Trà Hoa Quả",
-          "image_url": "https://down-vn.img.susercontent.com/vn-11134513-7r98o-lxhmgruzfkrf6e@resize_ss640x400",
-          "is_available": true,
-          "mood_scores": {
-            "craving": 40,
-            "comfort": 40,
-            "stress": 40,
-            "sweet": 75,
-            "snack": 40,
-            "refreshing": 75,
-            "hangout": 40,
-            "zen": 75,
-            "budget": 50
-          },
-          "mood_tags": [
-            "#refreshing",
-            "#zen"
-          ],
-          "best_mood": "sweet",
-          "source": "ShopeeFood"
-        },
-        {
-          "item_id": "1217226_5",
-          "store_id": 1217226,
-          "store_name": "TOCOTOCO & Kem Tràng Tiền - Go Kim Cúc",
-          "name": "Bánh Mousse Phô Mai / Su Kem Béo",
-          "price": 25000,
-          "price_formatted": "25.000đ",
-          "description": "Bánh ngọt mềm mịn tan ngay đầu lưỡi",
-          "category_section": "Bánh Ngọt",
-          "image_url": "https://down-vn.img.susercontent.com/vn-11134513-7r98o-lxhmgruzfkrf6e@resize_ss640x400",
-          "is_available": true,
-          "mood_scores": {
-            "craving": 10,
-            "comfort": 40,
-            "stress": 40,
-            "sweet": 100,
-            "snack": 75,
-            "refreshing": 75,
-            "hangout": 40,
-            "zen": 40,
-            "budget": 70
-          },
-          "mood_tags": [
-            "#sweet",
-            "#snack",
-            "#refreshing"
-          ],
-          "best_mood": "sweet",
-          "source": "ShopeeFood"
-        }
-      ],
-      "isShopeeFood": true,
-      "hasShopeeDelivery": true,
-      "noShopeeDelivery": false,
-      "mapVerified": true,
-      "isGoogleMapValid": true,
-      "hasValidMap": true,
-      "mapStatus": "verified",
-      "unreliableLocation": false,
-      "isLocationUnverified": false
-    },
-    {
       "id": 44074,
       "cityId": "quynhon",
       "cityName": "Quy Nhơn",
@@ -224704,161 +224629,6 @@ const APP_DATA = {
       "isShopeeFood": false,
       "hasShopeeDelivery": false,
       "noShopeeDelivery": true,
-      "mapVerified": true,
-      "isGoogleMapValid": true,
-      "hasValidMap": true,
-      "mapStatus": "verified",
-      "unreliableLocation": false,
-      "isLocationUnverified": false
-    },
-    {
-      "id": 166,
-      "cityId": "quynhon",
-      "cityName": "Quy Nhơn",
-      "name": "Cơm Chay Tự Chọn & Lẩu Nấm Dưỡng Sinh",
-      "restaurant": "Cơm Chay An Lạc",
-      "address": "6 Nguyễn Lữ",
-      "district": "Tp. Qui Nhơn",
-      "distance": 2,
-      "distanceText": "Cách bạn 2.0km",
-      "priceRange": "25.000đ - 65.000đ",
-      "rating": 4.1,
-      "reviewCount": 1,
-      "likesCount": 33,
-      "commentsCount": 5,
-      "openTime": "07:00 - 22:30",
-      "category": "vegetarian",
-      "source": "ShopeeFood",
-      "sourceIcon": "🛍️",
-      "latitude": 13.763275499999999,
-      "longitude": 109.2176198,
-      "lat": 13.763275499999999,
-      "lng": 109.2176198,
-      "moodIds": [
-        "energetic",
-        "healthy",
-        "tired",
-        "zen"
-      ],
-      "weather": [
-        "sunny",
-        "rainy",
-        "hot"
-      ],
-      "weatherNote": "Quy Nhơn 24°C 🌧️",
-      "tags": [
-        "#Rice",
-        "#ShopeeFood",
-        "#Đặc_sản_Quy_Nhơn"
-      ],
-      "sideRibbon": [
-        "#hot",
-        "#chuẩn_vị"
-      ],
-      "image": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwa6o9orz8wpe7@resize_ss640x400",
-      "gallery": [
-        "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwa6o9orz8wpe7@resize_ss640x400"
-      ],
-      "description": "Quán Cơm Chay An Lạc tọa lạc tại 6 Nguyễn Lữ, phục vụ món Cơm Chay Tự Chọn & Lẩu Nấm Dưỡng Sinh hương vị thơm ngon đặc trưng. Hình ảnh thực tế từ nền tảng ShopeeFood.",
-      "recommendReason": "Món Cơm Chay Tự Chọn & Lẩu Nấm Dưỡng Sinh tại Cơm Chay An Lạc được đông đảo thực khách đánh giá cao, giá cả cực kỳ hợp lý!",
-      "hotline": "+84 365 622 781",
-      "menu": [
-        {
-          "name": "Cơm Chay Tự Chọn",
-          "price": "25.000đ",
-          "highlight": true,
-          "store_id": 166,
-          "store_name": "Cơm Chay An Lạc",
-          "item_id": "166_1",
-          "mood_scores": {
-            "craving": 40,
-            "comfort": 40,
-            "stress": 40,
-            "sweet": 10,
-            "snack": 40,
-            "refreshing": 40,
-            "hangout": 40,
-            "zen": 100,
-            "budget": 70
-          },
-          "mood_tags": [
-            "#zen"
-          ],
-          "best_mood": "zen"
-        },
-        {
-          "name": "Lẩu Nấm Dưỡng Sinh Chay",
-          "price": "65.000đ",
-          "highlight": false,
-          "store_id": 166,
-          "store_name": "Cơm Chay An Lạc",
-          "item_id": "166_2",
-          "mood_scores": {
-            "craving": 75,
-            "comfort": 40,
-            "stress": 40,
-            "sweet": 10,
-            "snack": 40,
-            "refreshing": 40,
-            "hangout": 75,
-            "zen": 100,
-            "budget": 40
-          },
-          "mood_tags": [
-            "#craving",
-            "#hangout",
-            "#zen"
-          ],
-          "best_mood": "zen"
-        },
-        {
-          "name": "Chả Giò Chay Giòn Rụm",
-          "price": "20.000đ",
-          "highlight": false,
-          "store_id": 166,
-          "store_name": "Cơm Chay An Lạc",
-          "item_id": "166_3",
-          "mood_scores": {
-            "craving": 40,
-            "comfort": 40,
-            "stress": 75,
-            "sweet": 40,
-            "snack": 40,
-            "refreshing": 40,
-            "hangout": 40,
-            "zen": 75,
-            "budget": 70
-          },
-          "mood_tags": [
-            "#stress",
-            "#zen"
-          ],
-          "best_mood": "stress"
-        }
-      ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/com-chay-an-lac",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=C%C6%A1m%20Chay%20An%20L%E1%BA%A1c",
-      "deliveryTime": "20 - 30 phút",
-      "deliveryFee": "16.000đ (Áp mã Freeship Xtra)",
-      "deliveryFeeVal": 16000,
-      "deliveryPromo": "Mã SHOPEE25K giảm 25.000đ",
-      "deliveryPromoCode": "SHOPEE25K",
-      "deliveryRating": "4.4 ⭐ (1.000+ đã bán)",
-      "gmapsVerified": true,
-      "gmapsName": "Quán Cơm Chay An Lạc",
-      "placeId": "ChIJE5MAVetsbzERTwaZTqiAKdc",
-      "gmapsAddr": "6 Nguyễn Lữ Quy Nhơn Nam Gia Lai Việt Nam",
-      "priceMin": 25000,
-      "priceMax": 65000,
-      "attributes": [
-        "heavy",
-        "hot_soup",
-        "light"
-      ],
-      "isShopeeFood": true,
-      "hasShopeeDelivery": true,
-      "noShopeeDelivery": false,
       "mapVerified": true,
       "isGoogleMapValid": true,
       "hasValidMap": true,
@@ -376641,149 +376411,6 @@ const APP_DATA = {
       "isLocationUnverified": false
     },
     {
-      "id": 1226906,
-      "cityId": "quynhon",
-      "cityName": "Quy Nhơn",
-      "name": "Nhà hàng HỨA Ý ĐẾ CHAY - Hàn Mặc Tử",
-      "restaurant": "Nhà hàng HỨA Ý ĐẾ CHAY - Hàn Mặc Tử",
-      "address": "20 - 22 Hàn Mặc Tử, P. Ghềnh Ráng",
-      "district": "Tp. Qui Nhơn",
-      "distance": 4.0,
-      "distanceText": "Cách bạn 4.0km",
-      "priceRange": "25.000đ - 65.000đ",
-      "rating": 4.7,
-      "reviewCount": 0,
-      "likesCount": 0,
-      "commentsCount": 0,
-      "openTime": "07:00 - 22:30",
-      "category": "vegetarian",
-      "source": "ShopeeFood",
-      "sourceIcon": "🛍️",
-      "latitude": 13.7466549,
-      "longitude": 109.2135242,
-      "lat": 13.7466549,
-      "lng": 109.2135242,
-      "moodIds": [
-        "comfort",
-        "chill",
-        "energetic"
-      ],
-      "weather": [
-        "sunny",
-        "rainy",
-        "hot"
-      ],
-      "weatherNote": "Quy Nhơn 24°C 🌧️",
-      "tags": [
-        "#Vegetarian",
-        "#ShopeeFood",
-        "#QuyNhơn"
-      ],
-      "sideRibbon": [
-        "#hot",
-        "#chuẩn_vị"
-      ],
-      "image": "https://down-vn.img.susercontent.com/vn-11134259-7ras8-m0r3zfsofv67eb@resize_ss640x400",
-      "gallery": [
-        "https://down-vn.img.susercontent.com/vn-11134259-7ras8-m0r3zfsofv67eb@resize_ss640x400"
-      ],
-      "description": "Quán Nhà hàng HỨA Ý ĐẾ CHAY - Hàn Mặc Tử tọa lạc tại 20 - 22 Hàn Mặc Tử, P. Ghềnh Ráng, phục vụ thực khách với thực đơn đa dạng và nguyên liệu tươi ngon tại Quy Nhơn.",
-      "recommendReason": "Địa điểm ẩm thực nổi bật được nhiều thực khách tin tưởng lựa chọn trên ShopeeFood Quy Nhơn!",
-      "menu": [
-        {
-          "name": "Món đặc trưng Nhà hàng HỨA Ý ĐẾ CHAY",
-          "price": "35.000đ",
-          "highlight": true,
-          "store_id": 1226906,
-          "store_name": "Nhà hàng HỨA Ý ĐẾ CHAY - Hàn Mặc Tử",
-          "item_id": "1226906_1",
-          "mood_scores": {
-            "craving": 40,
-            "comfort": 40,
-            "stress": 40,
-            "sweet": 40,
-            "snack": 10,
-            "refreshing": 40,
-            "hangout": 40,
-            "zen": 75,
-            "budget": 20
-          },
-          "mood_tags": [
-            "#zen"
-          ],
-          "best_mood": "zen"
-        },
-        {
-          "name": "Món thêm / Nâng cấp đặc biệt",
-          "price": "55.000đ",
-          "highlight": false,
-          "store_id": 1226906,
-          "store_name": "Nhà hàng HỨA Ý ĐẾ CHAY - Hàn Mặc Tử",
-          "item_id": "1226906_2",
-          "mood_scores": {
-            "craving": 40,
-            "comfort": 40,
-            "stress": 40,
-            "sweet": 40,
-            "snack": 40,
-            "refreshing": 40,
-            "hangout": 40,
-            "zen": 40,
-            "budget": 40
-          },
-          "mood_tags": [],
-          "best_mood": "craving"
-        },
-        {
-          "name": "Trà đá / Nước giải khát",
-          "price": "10.000đ",
-          "highlight": false,
-          "store_id": 1226906,
-          "store_name": "Nhà hàng HỨA Ý ĐẾ CHAY - Hàn Mặc Tử",
-          "item_id": "1226906_3",
-          "mood_scores": {
-            "craving": 40,
-            "comfort": 40,
-            "stress": 40,
-            "sweet": 40,
-            "snack": 40,
-            "refreshing": 40,
-            "hangout": 40,
-            "zen": 40,
-            "budget": 100
-          },
-          "mood_tags": [
-            "#budget"
-          ],
-          "best_mood": "budget"
-        }
-      ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/nha-hang-hua-y-de-chay-han-mac-tu",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Nh%C3%A0%20h%C3%A0ng%20H%E1%BB%A8A%20%C3%9D%20%C4%90%E1%BA%BE%20CHAY%20-%20H%C3%A0n%20M%E1%BA%B7c%20T%E1%BB%AD",
-      "deliveryTime": "25 - 40 phút",
-      "deliveryFee": "18.000đ (Áp mã Freeship)",
-      "deliveryFeeVal": 18000,
-      "deliveryPromo": "Mã SHOPEE20K giảm 20.000đ",
-      "deliveryRating": "Quán mới mở ⭐",
-      "gmapsVerified": true,
-      "priceMin": 25000,
-      "priceMax": 65000,
-      "attributes": [
-        "crunchy",
-        "light"
-      ],
-      "isShopeeFood": true,
-      "hasShopeeDelivery": true,
-      "noShopeeDelivery": false,
-      "mapVerified": true,
-      "isGoogleMapValid": true,
-      "hasValidMap": true,
-      "mapStatus": "verified",
-      "unreliableLocation": false,
-      "isLocationUnverified": false
-    },
-    {
       "id": 1000077605,
       "cityId": "quynhon",
       "cityName": "Quy Nhơn",
@@ -403640,146 +403267,6 @@ const APP_DATA = {
       "deliveryPlatform": "ShopeeFood",
       "deliveryUrl": "https://shopeefood.vn/binh-dinh/banh-my-madam-chi-quy-nhon",
       "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=B%C3%A1nh%20M%E1%BB%B3%20MADAM%20CHI%20-%20Quy%20Nh%C6%A1n",
-      "deliveryTime": "25 - 40 phút",
-      "deliveryFee": "18.000đ (Áp mã Freeship)",
-      "deliveryFeeVal": 18000,
-      "deliveryPromo": "Mã SHOPEE20K giảm 20.000đ",
-      "deliveryRating": "Quán mới mở ⭐",
-      "gmapsVerified": true,
-      "priceMin": 25000,
-      "priceMax": 65000,
-      "attributes": [
-        "crunchy"
-      ],
-      "isShopeeFood": true,
-      "hasShopeeDelivery": true,
-      "noShopeeDelivery": false,
-      "mapVerified": true,
-      "isGoogleMapValid": true,
-      "hasValidMap": true,
-      "mapStatus": "verified",
-      "unreliableLocation": false,
-      "isLocationUnverified": false
-    },
-    {
-      "id": 665845,
-      "cityId": "quynhon",
-      "cityName": "Quy Nhơn",
-      "name": "Sandwich Land - Big C Quy Nhơn",
-      "restaurant": "Sandwich Land - Big C Quy Nhơn",
-      "address": "Big C Quy Nhơn, KĐT Xanh Vũng Chua, P. Ghềnh Ráng",
-      "district": "Tp. Qui Nhơn",
-      "distance": 3.4,
-      "distanceText": "Cách bạn 3.4km",
-      "priceRange": "25.000đ - 65.000đ",
-      "rating": 4.3,
-      "reviewCount": 0,
-      "likesCount": 0,
-      "commentsCount": 0,
-      "openTime": "07:00 - 22:30",
-      "category": "streetfood",
-      "source": "ShopeeFood",
-      "sourceIcon": "🛍️",
-      "latitude": 13.753648,
-      "longitude": 109.208157,
-      "lat": 13.753648,
-      "lng": 109.208157,
-      "moodIds": [
-        "comfort",
-        "chill",
-        "energetic"
-      ],
-      "weather": [
-        "sunny",
-        "rainy",
-        "hot"
-      ],
-      "weatherNote": "Quy Nhơn 24°C 🌧️",
-      "tags": [
-        "#Streetfood",
-        "#ShopeeFood",
-        "#QuyNhơn"
-      ],
-      "sideRibbon": [
-        "#hot",
-        "#chuẩn_vị"
-      ],
-      "image": "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwc2jmnhg3ix19@resize_ss640x400",
-      "gallery": [
-        "https://down-vn.img.susercontent.com/vn-11134259-7r98o-lwc2jmnhg3ix19@resize_ss640x400"
-      ],
-      "description": "Quán Sandwich Land - Big C Quy Nhơn tọa lạc tại Big C Quy Nhơn, KĐT Xanh Vũng Chua, P. Ghềnh Ráng, phục vụ thực khách với thực đơn đa dạng và nguyên liệu tươi ngon tại Quy Nhơn.",
-      "recommendReason": "Địa điểm ẩm thực nổi bật được nhiều thực khách tin tưởng lựa chọn trên ShopeeFood Quy Nhơn!",
-      "menu": [
-        {
-          "name": "Món đặc trưng Sandwich Land",
-          "price": "35.000đ",
-          "highlight": true,
-          "store_id": 665845,
-          "store_name": "Sandwich Land - Big C Quy Nhơn",
-          "item_id": "665845_1",
-          "mood_scores": {
-            "craving": 40,
-            "comfort": 40,
-            "stress": 40,
-            "sweet": 40,
-            "snack": 40,
-            "refreshing": 40,
-            "hangout": 40,
-            "zen": 40,
-            "budget": 50
-          },
-          "mood_tags": [],
-          "best_mood": "budget"
-        },
-        {
-          "name": "Món thêm / Nâng cấp đặc biệt",
-          "price": "55.000đ",
-          "highlight": false,
-          "store_id": 665845,
-          "store_name": "Sandwich Land - Big C Quy Nhơn",
-          "item_id": "665845_2",
-          "mood_scores": {
-            "craving": 40,
-            "comfort": 40,
-            "stress": 40,
-            "sweet": 40,
-            "snack": 40,
-            "refreshing": 40,
-            "hangout": 40,
-            "zen": 40,
-            "budget": 40
-          },
-          "mood_tags": [],
-          "best_mood": "craving"
-        },
-        {
-          "name": "Trà đá / Nước giải khát",
-          "price": "10.000đ",
-          "highlight": false,
-          "store_id": 665845,
-          "store_name": "Sandwich Land - Big C Quy Nhơn",
-          "item_id": "665845_3",
-          "mood_scores": {
-            "craving": 40,
-            "comfort": 40,
-            "stress": 40,
-            "sweet": 40,
-            "snack": 40,
-            "refreshing": 40,
-            "hangout": 40,
-            "zen": 40,
-            "budget": 100
-          },
-          "mood_tags": [
-            "#budget"
-          ],
-          "best_mood": "budget"
-        }
-      ],
-      "deliveryPlatform": "ShopeeFood",
-      "deliveryUrl": "https://shopeefood.vn/binh-dinh/sandwich-land-big-c-quy-nhon",
-      "deliverySearchUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Sandwich%20Land%20-%20Big%20C%20Quy%20Nh%C6%A1n",
       "deliveryTime": "25 - 40 phút",
       "deliveryFee": "18.000đ (Áp mã Freeship)",
       "deliveryFeeVal": 18000,

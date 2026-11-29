@@ -310,8 +310,21 @@ class CrawlerManager {
     
     // 3. KIỂM SOÁT CHẤT LƯỢNG DỮ LIỆU & TỰ ĐỘNG XOÁ KHỎI DATABASE:
     // Quét sạch toàn bộ quán không có ảnh, rating thấp < 4.0, quán ảo hoặc đã đóng cửa vĩnh viễn
+    let permanentlyClosedShopee = 0;
+    let permanentlyClosedGmaps = 0;
+    let permanentlyClosedOther = 0;
+
     const checkQuality = (food) => {
       if (!food) return false;
+      const permEval = typeof getPermanentlyClosedStatus === 'function'
+        ? getPermanentlyClosedStatus(food)
+        : (typeof window !== 'undefined' && window.getPermanentlyClosedStatus ? window.getPermanentlyClosedStatus(food) : null);
+      if (permEval && permEval.isClosed) {
+        if (permEval.source === 'shopeefood') permanentlyClosedShopee++;
+        else if (permEval.source === 'google_maps') permanentlyClosedGmaps++;
+        else permanentlyClosedOther++;
+        return false;
+      }
       if (typeof isPermanentlyClosedRestaurant === 'function' && isPermanentlyClosedRestaurant(food)) return false;
       if (typeof window !== 'undefined' && typeof window.isPermanentlyClosedRestaurant === 'function' && window.isPermanentlyClosedRestaurant(food)) return false;
       if (typeof window !== 'undefined' && typeof window.isValidQualityFood === 'function') {
@@ -330,7 +343,7 @@ class CrawlerManager {
     currentFoods = currentFoods.filter(checkQuality);
     const purgedFromCurrent = beforeCount - currentFoods.length;
     if (purgedFromCurrent > 0) {
-      console.log(`[Database Purge] Đã xoá ${purgedFromCurrent} quán không đạt chuẩn chất lượng khỏi Database.`);
+      console.log(`[Database Purge] Đã xoá ${purgedFromCurrent} quán không đạt chuẩn (Đóng vĩnh viễn ShopeeFood: ${permanentlyClosedShopee}, GoogleMaps: ${permanentlyClosedGmaps}, Khác: ${permanentlyClosedOther}).`);
     }
 
     let addedCount = 0;
