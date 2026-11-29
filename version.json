@@ -1,8 +1,8 @@
 {
-  "version": "3.6.5",
-  "updatedAt": "2026-11-29T11:20:00Z",
-  "total": 241,
-  "totalMenuItems": 1582,
+  "version": "3.7.0",
+  "updatedAt": "2026-11-29T04:38:32Z",
+  "total": 2139,
+  "totalMenuItems": 8476,
   "city": "Toàn Quốc",
   "dataUrl": "/food-data.json",
   "menuUrl": "/food-menu-items.json"
