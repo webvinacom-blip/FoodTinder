@@ -52840,5 +52840,279 @@
     },
     "best_mood": "seafood",
     "source": "ShopeeFood Catalog Verified"
+  },
+  {
+    "itemId": "1177055_1",
+    "storeId": 1177055,
+    "storeName": "Phúc Long - Trà & Cà Phê - Nguyễn Thiếp",
+    "name": "Trà Sữa Phúc Long Truyền Thống Đậm Vị",
+    "price": "45.000đ",
+    "priceNum": 45000,
+    "section": "Trà Sữa Đậm Vị",
+    "description": "Vị trà ô long hảo hạng kết hợp sữa béo ngậy thơm nức mũi, chuẩn gu Phúc Long.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-mv4fe1gjlg5l80@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "sweet": 95,
+      "refreshing": 85,
+      "snack": 80,
+      "craving": 80,
+      "comfort": 75
+    }
+  },
+  {
+    "itemId": "1177055_2",
+    "storeId": 1177055,
+    "storeName": "Phúc Long - Trà & Cà Phê - Nguyễn Thiếp",
+    "name": "Trà Đào Cam Sả Thơm Mát Giải Nhiệt",
+    "price": "52.000đ",
+    "priceNum": 52000,
+    "section": "Trà Trái Cây",
+    "description": "Trà đào thơm lừng kết hợp lát đào giòn ngọt, cam vàng tươi và hương sả sảng khoái.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-mv4fe1gjlg5l80@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "refreshing": 98,
+      "sweet": 85,
+      "snack": 75,
+      "craving": 70
+    }
+  },
+  {
+    "itemId": "1177055_3",
+    "storeId": 1177055,
+    "storeName": "Phúc Long - Trà & Cà Phê - Nguyễn Thiếp",
+    "name": "Trà Vải Lài Ngọt Thanh Hương Hoa",
+    "price": "50.000đ",
+    "priceNum": 50000,
+    "section": "Trà Trái Cây",
+    "description": "Hương hoa lài thanh tao hòa cùng trái vải mọng nước ngọt thanh dịu nhẹ.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-mv4fe1gjlg5l80@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "refreshing": 95,
+      "sweet": 88,
+      "comfort": 75
+    }
+  },
+  {
+    "itemId": "1177055_4",
+    "storeId": 1177055,
+    "storeName": "Phúc Long - Trà & Cà Phê - Nguyễn Thiếp",
+    "name": "Bánh Mì Phúc Long Bò Nướng Sả Giòn Tan",
+    "price": "38.000đ",
+    "priceNum": 38000,
+    "section": "Bánh Mì & Ăn Vặt",
+    "description": "Bánh mì vỏ giòn ruột mềm kẹp thịt bò nướng sả thơm phức và rau củ ngâm chua.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-mv4fe1gjlg5l80@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "snack": 92,
+      "craving": 85,
+      "budget": 80
+    }
+  },
+  {
+    "itemId": "1177055_5",
+    "storeId": 1177055,
+    "storeName": "Phúc Long - Trà & Cà Phê - Nguyễn Thiếp",
+    "name": "Bánh Su Kem Vani Giòn Xốp Béo Mịn",
+    "price": "28.000đ",
+    "priceNum": 28000,
+    "section": "Bánh Ngọt & Tráng Miệng",
+    "description": "Vỏ bánh su giòn dai ngập tràn kem vani béo ngậy ngọt dịu mát lạnh.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-mv4fe1gjlg5l80@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "sweet": 95,
+      "snack": 90,
+      "comfort": 80
+    }
+  },
+  {
+    "itemId": "1236019_1",
+    "storeId": 1236019,
+    "storeName": "KATINAT Saigon Kafe - Nguyễn Lạc",
+    "name": "Trà Sữa Chôm Chôm KATINAT Độc Quyền",
+    "price": "55.000đ",
+    "priceNum": 55000,
+    "section": "Món Katinat Đặc Trưng",
+    "description": "Trà sữa đậm vị kết hợp topping chôm chôm giòn ngọt sần sật, món 'must-try' tạo nên cơn sốt.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-mv8u89omy2o988@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "sweet": 98,
+      "refreshing": 92,
+      "snack": 85,
+      "craving": 85
+    }
+  },
+  {
+    "itemId": "1236019_2",
+    "storeId": 1236019,
+    "storeName": "KATINAT Saigon Kafe - Nguyễn Lạc",
+    "name": "Cà Phê Trứng Muối Béo Mịn Thơm Ngon",
+    "price": "48.000đ",
+    "priceNum": 48000,
+    "section": "Cà Phê Katinat",
+    "description": "Lớp kem trứng muối béo mặn kết hợp cà phê pha phin đượm vị thơm ngất ngây.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-mv8u89omy2o988@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "comfort": 90,
+      "sweet": 88,
+      "craving": 80
+    }
+  },
+  {
+    "itemId": "1236019_3",
+    "storeId": 1236019,
+    "storeName": "KATINAT Saigon Kafe - Nguyễn Lạc",
+    "name": "Trà Oolong Tứ Quý Sữa Kem Phô Mai",
+    "price": "52.000đ",
+    "priceNum": 52000,
+    "section": "Trà Sữa Đậm Vị",
+    "description": "Hương trà ô long tứ quý thơm thanh hòa với lớp macchiato kem phô mai sánh mịn.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-mv8u89omy2o988@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "sweet": 94,
+      "comfort": 85,
+      "refreshing": 82
+    }
+  },
+  {
+    "itemId": "1236019_4",
+    "storeId": 1236019,
+    "storeName": "KATINAT Saigon Kafe - Nguyễn Lạc",
+    "name": "Bánh Croissant Bơ Pháp Hạnh Nhân",
+    "price": "38.000đ",
+    "priceNum": 38000,
+    "section": "Tiệm Bánh Ngọt",
+    "description": "Vỏ bánh nghìn lớp giòn rụm thơm bơ hảo hạng, rắc vụn hạnh nhân bùi béo.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-mv8u89omy2o988@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "sweet": 96,
+      "snack": 92,
+      "comfort": 85
+    }
+  },
+  {
+    "itemId": "1178627_1",
+    "storeId": 1178627,
+    "storeName": "Jollibee - Gà Rán & Mì Ý - Quy Nhơn",
+    "name": "Combo 2 Miếng Gà Giòn Cay Vui Vẻ Kèm Khoai & Nước",
+    "price": "79.000đ",
+    "priceNum": 79000,
+    "section": "Gà Rán Giòn Vui Vẻ",
+    "description": "2 miếng gà rán giòn rụm bên ngoài mọng nước bên trong kèm khoai tây chiên giòn và nước ngọt có ga.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-msfeavi6y2o0e5@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "craving": 96,
+      "stress": 92,
+      "snack": 85
+    }
+  },
+  {
+    "itemId": "1178627_2",
+    "storeId": 1178627,
+    "storeName": "Jollibee - Gà Rán & Mì Ý - Quy Nhơn",
+    "name": "Mì Ý Sốt Bò Bằm Phô Mai Sợi Đậm Vị",
+    "price": "45.000đ",
+    "priceNum": 45000,
+    "section": "Mì Ý Jollibee",
+    "description": "Sợi mì Ý dai ngon ngập tràn sốt bò bằm cà chua thơm lừng phủ phô mai sợi béo ngậy.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-msfeavi6y2o0e5@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "craving": 92,
+      "comfort": 82,
+      "snack": 80
+    }
+  },
+  {
+    "itemId": "1178627_3",
+    "storeId": 1178627,
+    "storeName": "Jollibee - Gà Rán & Mì Ý - Quy Nhơn",
+    "name": "Khoai Tây Chiên Lắc Phô Mai Giòn Rụm",
+    "price": "28.000đ",
+    "priceNum": 28000,
+    "section": "Món Ăn Kèm",
+    "description": "Khoai tây chiên vàng giòn rụm lắc bột phô mai béo mặn nhai vui miệng xả stress.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-msfeavi6y2o0e5@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "snack": 95,
+      "stress": 90,
+      "craving": 80
+    }
+  },
+  {
+    "itemId": "1178627_4",
+    "storeId": 1178627,
+    "storeName": "Jollibee - Gà Rán & Mì Ý - Quy Nhơn",
+    "name": "Burger Tôm Giòn Sốt Mayonnaise",
+    "price": "42.000đ",
+    "priceNum": 42000,
+    "section": "Burger",
+    "description": "Nhân chả tôm tươi ngọt chiên giòn rụm kẹp xà lách tươi và sốt béo ngậy.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-msfeavi6y2o0e5@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "snack": 88,
+      "craving": 85
+    }
+  },
+  {
+    "itemId": "1292337_1",
+    "storeId": 1292337,
+    "storeName": "Highlands Coffee - Z Beach Quy Nhơn",
+    "name": "Freeze Trà Xanh Matcha Thạch Giòn",
+    "price": "55.000đ",
+    "priceNum": 55000,
+    "section": "Freeze Đá Xay",
+    "description": "Matcha đá xay béo mịn phủ lớp kem whip ngậy và thạch trà xanh giòn dai mát lạnh.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-mv4fe1gjlg5l80@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "sweet": 96,
+      "refreshing": 94,
+      "snack": 85
+    }
+  },
+  {
+    "itemId": "1292337_2",
+    "storeId": 1292337,
+    "storeName": "Highlands Coffee - Z Beach Quy Nhơn",
+    "name": "Trà Sen Vàng Củ Năng Béo Bùi",
+    "price": "49.000đ",
+    "priceNum": 49000,
+    "section": "Trà Highlands",
+    "description": "Trà ô long thanh khiết kết hợp hạt sen bùi béo và củ năng giòn sần sật phủ kem sữa béo ngậy.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-mv4fe1gjlg5l80@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "sweet": 92,
+      "refreshing": 95,
+      "comfort": 85
+    }
+  },
+  {
+    "itemId": "1292337_3",
+    "storeId": 1292337,
+    "storeName": "Highlands Coffee - Z Beach Quy Nhơn",
+    "name": "Cà Phê Phin Sữa Đá Highlands Truyền Thống",
+    "price": "35.000đ",
+    "priceNum": 35000,
+    "section": "Cà Phê Phin",
+    "description": "Hương vị cà phê phin đậm đà thơm nồng hòa quyện cùng sữa đặc ngọt béo thơm lừng.",
+    "imageUrl": "https://down-vn.img.susercontent.com/vn-11134513-81ztc-mv4fe1gjlg5l80@resize_ss640x400",
+    "available": true,
+    "moodScores": {
+      "comfort": 88,
+      "craving": 80
+    }
   }
 ]
