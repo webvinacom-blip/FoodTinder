@@ -640,18 +640,48 @@ const MOOD_SCORING_RULES = {
   zen: {
     label: 'Thanh tịnh',
     includeKeywords: [
-      'chay', 'thuần chay', 'vegan', 'lẩu nấm', 'lẩu chay', 'cơm chay', 'bún chay', 'mì chay',
-      'bánh mì chay', 'gỏi cuốn chay', 'đồ chay', 'món chay', 'quán chay', 'tiệm chay',
-      'ẩm thực chay', 'tịnh tâm', 'an lạc', 'thiện duyên', 'bồ đề', 'tâm thiện', 'hoan hỉ'
+      'chay', 'thuần chay', 'thuan chay', 'vegan', 'lẩu nấm', 'lau nam', 'lẩu chay', 'lau chay',
+      'cơm chay', 'com chay', 'bún chay', 'bun chay', 'mì chay', 'mi chay', 'bánh mì chay', 'banh mi chay',
+      'gỏi cuốn chay', 'goi cuon chay', 'đồ chay', 'do chay', 'món chay', 'mon chay', 'quán chay', 'quan chay',
+      'tiệm chay', 'tiem chay', 'ẩm thực chay', 'am thuc chay', 'tịnh tâm', 'tinh tam', 'an lạc', 'an lac',
+      'thiện duyên', 'thien duyen', 'bồ đề', 'bo de', 'tâm thiện', 'tam thien', 'hoan hỉ', 'hoan hi'
     ],
     penaltyKeywords: [
       'bánh hỏi', 'phở', 'hủ tiếu', 'bánh canh', 'bún bò', 'bún riêu', 'bún chả cá', 'bún chả',
       'cơm gà', 'cơm tấm', 'cơm sườn', 'hải sản', 'tôm', 'cua', 'ghẹ', 'mực', 'ốc',
       'heo', 'bò', 'gà', 'sườn', 'thịt', 'chả cá', 'bò né', 'gà rán', 'chân gà', 'nem chua', 'nem nướng',
-      'cafe', 'cà phê', 'trà tắc', 'nước dừa', 'nước ép', 'trà sữa', 'sinh tố', 'boba'
+      'cafe', 'cà phê', 'coffee', 'kafe', 'trà tắc', 'tra tac', 'nước dừa', 'nuoc dua', 'dừa xiêm',
+      'nước ép', 'nuoc ep', 'trà sữa', 'tra sua', 'sinh tố', 'sinh to', 'boba', 'trà đào', 'trà trái cây',
+      'trà chanh', 'nước mía', 'rau má', 'đá xay', 'tàu hũ đá', 'nước sâm', 'nước giải khát', 'quán nước'
     ],
     preferredCategories: ['vegetarian'],
-    penaltyCategories: ['seafood', 'bbq', 'hotpot', 'noodles', 'rice', 'streetfood', 'cafe', 'boba', 'drink'],
+    penaltyCategories: ['seafood', 'bbq', 'hotpot', 'noodles', 'rice', 'streetfood', 'cafe', 'boba', 'drink', 'dessert'],
+    strictCheck: true,
+    clusters: {
+      rice_noodles_chay: ['cơm chay', 'bún chay', 'mì chay', 'bánh mì chay'],
+      hotpot_chay: ['lẩu nấm', 'lẩu chay', 'gỏi cuốn chay', 'nấm'],
+      pure_vegan: ['thuần chay', 'vegan', 'đồ chay', 'món chay', 'ẩm thực chay']
+    }
+  },
+  thanh_tinh: {
+    label: 'Thanh tịnh',
+    includeKeywords: [
+      'chay', 'thuần chay', 'thuan chay', 'vegan', 'lẩu nấm', 'lau nam', 'lẩu chay', 'lau chay',
+      'cơm chay', 'com chay', 'bún chay', 'bun chay', 'mì chay', 'mi chay', 'bánh mì chay', 'banh mi chay',
+      'gỏi cuốn chay', 'goi cuon chay', 'đồ chay', 'do chay', 'món chay', 'mon chay', 'quán chay', 'quan chay',
+      'tiệm chay', 'tiem chay', 'ẩm thực chay', 'am thuc chay', 'tịnh tâm', 'tinh tam', 'an lạc', 'an lac',
+      'thiện duyên', 'thien duyen', 'bồ đề', 'bo de', 'tâm thiện', 'tam thien', 'hoan hỉ', 'hoan hi'
+    ],
+    penaltyKeywords: [
+      'bánh hỏi', 'phở', 'hủ tiếu', 'bánh canh', 'bún bò', 'bún riêu', 'bún chả cá', 'bún chả',
+      'cơm gà', 'cơm tấm', 'cơm sườn', 'hải sản', 'tôm', 'cua', 'ghẹ', 'mực', 'ốc',
+      'heo', 'bò', 'gà', 'sườn', 'thịt', 'chả cá', 'bò né', 'gà rán', 'chân gà', 'nem chua', 'nem nướng',
+      'cafe', 'cà phê', 'coffee', 'kafe', 'trà tắc', 'tra tac', 'nước dừa', 'nuoc dua', 'dừa xiêm',
+      'nước ép', 'nuoc ep', 'trà sữa', 'tra sua', 'sinh tố', 'sinh to', 'boba', 'trà đào', 'trà trái cây',
+      'trà chanh', 'nước mía', 'rau má', 'đá xay', 'tàu hũ đá', 'nước sâm', 'nước giải khát', 'quán nước'
+    ],
+    preferredCategories: ['vegetarian'],
+    penaltyCategories: ['seafood', 'bbq', 'hotpot', 'noodles', 'rice', 'streetfood', 'cafe', 'boba', 'drink', 'dessert'],
     strictCheck: true,
     clusters: {
       rice_noodles_chay: ['cơm chay', 'bún chay', 'mì chay', 'bánh mì chay'],
@@ -988,19 +1018,21 @@ function evaluateMoodScore(food, moodId) {
     const isSavoryMeal = /cơm gà|cơm tấm|cơm niêu|cơm sườn|bún bò|bún cá|bún sứa|bún riêu|bún chả|bún đậu|phở|bánh canh|hủ tiếu|mì quảng|bánh xèo|chả ram|lẩu |lẩu hải sản|hải sản tươi sống|mực lá|bò né|gà chỉ|ốc luộc|bò nướng|gà nướng|thịt nướng/.test(name);
     if (isSavoryMeal && dishMatchCount === 0) penaltyScore += 300;
   }
-  if (moodId === 'zen') {
+  if (moodId === 'zen' || moodId === 'thanh_tinh') {
     // Bước A: Quy tắc "Phải có dấu hiệu chay / thuần chay" (Strict Match)
     const strictVegKeywords = [
       'chay', 'thuần chay', 'thuan chay', 'vegan', 'lẩu nấm', 'lau nam', 'lẩu chay', 'lau chay',
       'cơm chay', 'com chay', 'bún chay', 'bun chay', 'mì chay', 'mi chay',
       'bánh mì chay', 'banh mi chay', 'gỏi cuốn chay', 'goi cuon chay',
-      'đồ chay', 'do chay', 'quán chay', 'quan chay', 'tiệm chay', 'tiem chay',
+      'đồ chay', 'do chay', 'món chay', 'mon chay', 'quán chay', 'quan chay', 'tiệm chay', 'tiem chay',
       'ẩm thực chay', 'am thuc chay', 'an lạc', 'an lac', 'tịnh tâm', 'tinh tam',
-      'thiện duyên', 'thien duyen', 'bồ đề', 'bo de', 'tâm thiện', 'tam thien', 'hoan hỉ', 'hoan hi'
+      'thiện duyên', 'thien duyen', 'bồ đề', 'bo de', 'tâm thiện', 'tam thien', 'hoan hỉ', 'hoan hi',
+      'tuệ minh', 'tue minh', 'pháp luân', 'phap luan', 'bát nhã', 'bat nha', 'phước duyên', 'phuoc duyen',
+      'thanh lương', 'thanh luong', 'thanh tâm', 'thanh tam', 'cát tường', 'cat tuong'
     ];
 
-    const isDirectVegVenue = cat === 'vegetarian' ||
-      strictVegKeywords.some(kw => rest.includes(kw) || name.includes(kw) || cat.includes(kw));
+    const isDirectVegVenue = cat === 'vegetarian' || food.isVegetarian === true ||
+      strictVegKeywords.some(kw => rest.includes(kw) || name.includes(kw) || cat.includes(kw) || desc.includes(kw));
 
     // Đếm món chay cốt lõi trong menu
     let coreVegDishCount = 0;
@@ -1038,15 +1070,22 @@ function evaluateMoodScore(food, moodId) {
     });
 
     // Bước C: Loại trừ triệt để quán cà phê, trà tắc, nước dừa, nước ép thông thường không có đồ chay rõ ràng
-    const drinkKeywords = ['cafe', 'cà phê', 'trà tắc', 'nước dừa', 'nước ép', 'trà sữa', 'sinh tố', 'boba'];
-    const isGenericDrinkShop = (cat === 'cafe' || cat === 'boba' || cat === 'drink' || drinkKeywords.some(kw => rest.includes(kw) || name.includes(kw))) &&
-      !rest.includes('chay') && !name.includes('chay') && !rest.includes('vegan') && !name.includes('vegan');
+    const drinkKeywords = [
+      'cafe', 'cà phê', 'coffee', 'kafe', 'trà tắc', 'tra tac', 'nước dừa', 'nuoc dua', 'dừa xiêm',
+      'nước ép', 'nuoc ep', 'trà sữa', 'tra sua', 'sinh tố', 'sinh to', 'boba', 'trà đào', 'trà trái cây',
+      'trà chanh', 'nước mía', 'rau má', 'đá xay', 'tàu hũ đá', 'nước sâm', 'nước giải khát', 'quán nước',
+      'tiệm trà', 'trà quán', 'tiệm chè', 'quán kem'
+    ];
+    const isGenericDrinkShop = (
+      cat === 'cafe' || cat === 'boba' || cat === 'drink' || cat === 'dessert' ||
+      drinkKeywords.some(kw => rest.includes(kw) || name.includes(kw) || cat.includes(kw))
+    ) && !rest.includes('chay') && !name.includes('chay') && !rest.includes('vegan') && !name.includes('vegan');
 
     // Điều kiện duy nhất được duyệt cho Thanh Tịnh: Phải là quán thuần chay / có món chay cốt lõi và không dính món mặn/quán nước thông thường
     const isPureVegVenue = (isDirectVegVenue || coreVegDishCount > 0) && !hasMeatInShopNameOrCat && !isGenericDrinkShop;
 
     if (!isPureVegVenue) {
-      penaltyScore += 600; // Loại thẳng 100% quán không thuần chay
+      penaltyScore += 2000; // Loại thẳng 100% quán không thuần chay
     } else {
       matchMonScore += 200 + Math.min(80, coreVegDishCount * 25);
       matchTenQuanScore += 60;
@@ -2246,7 +2285,16 @@ class FoodApp {
     }
 
     // Fallback Logic: Khi kết quả trả về < 10 món, tự động nới lỏng để luồng quẹt thẻ luôn mượt mà (vẫn chỉ giữ quán đang mở)
-    if (matchedMood.length < 10) {
+    const isZenMood = (moodId === 'zen' || moodId === 'thanh_tinh');
+    if (isZenMood) {
+      // Đối với Thanh Tịnh: Tuyệt đối KHÔNG nới lỏng sang quán nước hoặc quán mặn
+      if (matchedMood.length < 10) {
+        const allZenFoods = pool.filter(f => this.doesFoodMatchMood(f, moodId));
+        const matchedIds = new Set(matchedMood.map(f => f.id));
+        const remainingZen = allZenFoods.filter(f => !matchedIds.has(f.id));
+        matchedMood = matchedMood.concat(remainingZen.slice(0, 20 - matchedMood.length));
+      }
+    } else if (matchedMood.length < 10) {
       const matrix = window.MOOD_ATTRIBUTE_MATRIX || {};
       const weights = matrix[moodId] || {};
       const matchedIds = new Set(matchedMood.map(f => f.id));
@@ -3553,7 +3601,9 @@ class FoodApp {
     let isRelaxedFallback = false;
     let fallbackNotice = "";
 
-    if (!hasSearch && filteredFoods.length < 5) {
+    const isZenMood = (activeMoodId === 'zen' || activeMoodId === 'thanh_tinh');
+
+    if (!hasSearch && filteredFoods.length < 5 && !isZenMood) {
       isRelaxedFallback = true;
       const currentMoodObj = APP_DATA.moods?.find(m => m.id === activeMoodId);
       const moodLabel = currentMoodObj ? currentMoodObj.label.toLowerCase() : 'tâm trạng';
@@ -3596,6 +3646,18 @@ class FoodApp {
           return scoreB - scoreA;
         });
         filteredFoods = filteredFoods.concat(extraCandidates.slice(0, 8 - filteredFoods.length));
+      }
+    } else if (!hasSearch && filteredFoods.length < 5 && isZenMood) {
+      // Đối với Thanh Tịnh: Tuyệt đối không lọt quán mặn hay cà phê/nước ép!
+      // Nếu ít quán đang mở cửa trong bán kính chọn, chỉ mở rộng sang các quán chay khác trong toàn thành phố
+      const allZenFoods = baseFoods.filter(food => {
+        if (typeof window.isValidQualityFood === 'function' && !window.isValidQualityFood(food)) return false;
+        return this.doesFoodMatchMood(food, activeMoodId);
+      });
+      if (allZenFoods.length > filteredFoods.length) {
+        const existingIds = new Set(filteredFoods.map(f => f.id));
+        const remainingZen = allZenFoods.filter(f => !existingIds.has(f.id));
+        filteredFoods = filteredFoods.concat(remainingZen);
       }
     }
 
@@ -3863,13 +3925,19 @@ class FoodApp {
   renderFoodGrid() {
     const container = document.getElementById('food-grid');
     if (!container) return;
-    const foods = this.getFoodsForCurrentMood().length > 0
-      ? this.getFoodsForCurrentMood()
-      : APP_DATA.foods;
+    const isZen = (this.currentMood === 'zen' || this.currentMood === 'thanh_tinh');
+    let foods = this.getFoodsForCurrentMood();
+    if (foods.length === 0) {
+      foods = isZen
+        ? (APP_DATA.foods || []).filter(f => this.doesFoodMatchMood(f, this.currentMood))
+        : (APP_DATA.foods || []);
+    }
 
     const countBadge = document.getElementById('food-grid-count-badge');
     if (countBadge) {
-      countBadge.textContent = `${foods.length} quán gần bạn`;
+      countBadge.textContent = isZen
+        ? `${foods.length} quán chay thanh tịnh`
+        : `${foods.length} quán gần bạn`;
     }
 
     container.innerHTML = foods.map(food => {

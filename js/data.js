@@ -44,12 +44,23 @@ const MOOD_ATTRIBUTE_MATRIX = {
   zen: {
     light: 2.5,
     hot_soup: 1.2,
-    drinks: 1.0,
-    sweet: 0.6,
+    drinks: -2.5, // Phạt nặng quán đồ uống thông thường, tuyệt đối không lọt vào Thanh tịnh
+    sweet: -1.0,  // Phạt đồ ngọt thông thường
     crunchy: 0.5,
-    sour: 0.4,
+    sour: 0.2,
     salty: 0.3,
-    heavy: -0.5,
+    heavy: -2.0,
+    spicy: -1.0
+  },
+  thanh_tinh: {
+    light: 2.5,
+    hot_soup: 1.2,
+    drinks: -2.5,
+    sweet: -1.0,
+    crunchy: 0.5,
+    sour: 0.2,
+    salty: 0.3,
+    heavy: -2.0,
     spicy: -1.0
   },
   // Thèm ăn ngon: đậm đà, giòn rụm, đặc sản no nê
@@ -225,8 +236,31 @@ function getFoodMaxPrice(food) {
 function isVegetarianFood(food) {
   if (!food) return false;
   if (food.category === 'vegetarian' || food.isVegetarian) return true;
-  const allText = `${food.name || ''} ${food.restaurant || ''} ${food.category || ''} ${food.desc || ''} ${(food.tags || []).join(' ')}`.toLowerCase();
-  return allText.includes('chay') || allText.includes('vegan') || allText.includes('an lạc') || allText.includes('thiện duyên') || allText.includes('pháp luân') || allText.includes('tâm thiện') || allText.includes('minh an');
+  const rest = (food.restaurant || '').toLowerCase();
+  const name = (food.name || '').toLowerCase();
+  const cat = (food.category || '').toLowerCase();
+  const desc = (food.desc || food.description || '').toLowerCase();
+  const tags = Array.isArray(food.tags) ? food.tags.join(' ').toLowerCase() : '';
+  const textCore = `${name} ${rest} ${cat} ${desc} ${tags}`;
+
+  // Loại bỏ đồ uống thông thường nếu không có từ chay
+  if (/cafe|cà phê|coffee|trà tắc|nước dừa|nước ép|trà sữa|sinh tố|boba/.test(textCore)) {
+    if (!textCore.includes('chay') && !textCore.includes('vegan')) return false;
+  }
+
+  // Từ khóa bắt buộc cho quán chay
+  const vegKws = ['chay', 'thuần chay', 'vegan', 'lẩu nấm', 'lẩu chay', 'cơm chay', 'bún chay', 'mì chay', 'bánh mì chay', 'gỏi cuốn chay', 'đồ chay', 'món chay', 'quán chay', 'tiệm chay', 'ẩm thực chay', 'an lạc', 'thiện duyên', 'pháp luân', 'tâm thiện', 'minh an', 'tịnh tâm', 'bồ đề', 'hoan hỉ', 'tuệ minh'];
+  const hasKeyword = vegKws.some(kw => textCore.includes(kw));
+  if (hasKeyword) return true;
+
+  // Kiểm tra món trong thực đơn
+  if (Array.isArray(food.menu)) {
+    return food.menu.some(m => {
+      const mText = `${m.name || ''} ${m.description || ''}`.toLowerCase();
+      return vegKws.some(kw => mText.includes(kw));
+    });
+  }
+  return false;
 }
 
 if (typeof window !== 'undefined') {
