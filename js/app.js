@@ -549,17 +549,25 @@ const MOOD_SCORING_RULES = {
   hangout: {
     label: 'Lai rai',
     includeKeywords: [
-      'chân gà sả tắc', 'chân gà nướng', 'chân gà', 'khô gà', 'khô bò', 'nem chua',
-      'chả ram', 'ốc', 'nghêu hấp', 'mực nướng', 'cánh gà chiên mắm', 'đồ nhắm',
-      'xiên nướng', 'quán nhậu', 'mồi bén', 'bbq', 'bia', 'lai rai'
+      // 1. Hải sản nhắm / nướng / hấp
+      'mực nướng', 'mực một nắng', 'bạch tuộc nướng', 'ốc', 'nghêu hấp', 'sò nướng mỡ hành',
+      'sò nướng', 'hàu nướng', 'ghẹ rang muối', 'tôm rang muối', 'hải sản tươi sống', 'nghêu nướng',
+      // 2. Đồ chiên / nướng / xiên / mồi
+      'chân gà sả tắc', 'chân gà nướng', 'cánh gà chiên mắm', 'khô gà', 'khô bò', 'nem chua',
+      'chả ram', 'đậu phộng rang', 'khoai lang kén', 'xiên nướng', 'đồ nướng', 'lẩu',
+      // 3. Dấu hiệu quán hợp lai rai
+      'lai rai', 'mồi', 'nhắm', 'nướng', 'hấp', 'rang muối', 'chiên giòn', 'xiên', 'mồi bén', 'quán nhậu', 'bia'
     ],
-    penaltyKeywords: ['trà sữa', 'bánh kem', 'bánh ngọt', 'chè', 'sữa chua'],
+    penaltyKeywords: [
+      'bún thịt nướng', 'bánh xèo', 'bún riêu', 'bánh canh', 'phở', 'cơm tấm', 'bò né',
+      'trà sữa', 'bánh kem', 'bánh ngọt', 'chè', 'sữa chua', 'tàu hũ'
+    ],
     preferredCategories: ['bbq', 'seafood', 'snack', 'streetfood'],
-    penaltyCategories: ['dessert', 'bakery'],
+    penaltyCategories: ['dessert', 'bakery', 'boba', 'vegetarian'],
     clusters: {
-      grilled_bbq: ['nướng', 'bbq', 'chân gà', 'cánh gà', 'xiên'],
-      seafood_snack: ['ốc', 'nghêu', 'mực nướng', 'mực xào'],
-      cold_cuts_beer: ['nem chua', 'chả ram', 'khô bò', 'khô gà', 'mồi', 'bia', 'nhậu']
+      grilled_bbq: ['nướng', 'bbq', 'chân gà', 'cánh gà', 'xiên', 'lẩu'],
+      seafood_snack: ['ốc', 'nghêu', 'mực nướng', 'mực một nắng', 'hàu', 'sò'],
+      cold_cuts_beer: ['nem chua', 'chả ram', 'khô bò', 'khô gà', 'đậu phộng', 'mồi', 'bia', 'nhậu']
     }
   },
   sweet: {
@@ -696,6 +704,23 @@ const MOOD_SCORING_RULES = {
   }
 };
 
+function isEveningOrAllDay(openTime) {
+  if (!openTime) return false;
+  const parts = String(openTime).split(',');
+  for (const p of parts) {
+    const range = p.trim().split('-');
+    if (range.length === 2) {
+      const startParts = range[0].trim().split(':');
+      const endParts = range[1].trim().split(':');
+      const startHour = parseInt(startParts[0], 10);
+      const endHour = parseInt(endParts[0], 10);
+      if (endHour >= 21 || endHour === 0 || endHour === 1 || endHour === 2) return true;
+      if (startHour <= 10 && endHour >= 20) return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Đánh giá điểm quán theo công thức chuẩn hóa:
  * Score(Q, M) = w1 * MatchMón + w2 * MatchTênQuán + w3 * HợpGu - w4 * PhạtLệchNhóm
@@ -778,6 +803,84 @@ function evaluateMoodScore(food, moodId) {
       /nhà hàng|quán nhậu|gà chỉ|cơm niêu|bánh xèo/.test(rest);
     if (isHeavyShop) {
       penaltyScore += 260;
+    }
+  }
+  if (moodId === 'hangout') {
+    const characteristicLaiRaiDishes = [
+      'chân gà sả tắc', 'chân gà nướng', 'chân gà', 'khô gà', 'nem chua', 'chả ram', 'mực nướng',
+      'mực một nắng', 'bạch tuộc nướng', 'ốc', 'nghêu hấp', 'hàu nướng', 'sò nướng', 'sò nướng mỡ hành',
+      'cánh gà chiên mắm', 'xiên nướng', 'khô bò', 'đậu phộng rang', 'khoai lang kén', 'ghẹ rang muối', 'tôm rang muối'
+    ];
+    const generalLaiRai = [
+      'đồ nướng', 'nướng', 'lẩu', 'hải sản', 'hấp', 'rang muối', 'chiên giòn', 'xiên', 'quán nhậu', 'bia', 'mồi bén', 'mồi', 'nhắm', 'lai rai'
+    ];
+    const heavyPenaltyKws = [
+      'bún thịt nướng', 'bánh xèo', 'bún riêu', 'bánh canh', 'phở', 'cơm tấm', 'bò né', 'mì quảng', 'bún bò', 'bún cá'
+    ];
+
+    let charDishCount = 0;
+    let genDishCount = 0;
+
+    menuItems.forEach(item => {
+      const itemText = `${item.name || ''} ${item.description || ''} ${item.section || ''}`.toLowerCase();
+      if (characteristicLaiRaiDishes.some(kw => itemText.includes(kw))) {
+        charDishCount++;
+      } else if (generalLaiRai.some(kw => itemText.includes(kw))) {
+        genDishCount++;
+      }
+    });
+
+    const storeHasCore = generalLaiRai.some(kw => textCore.includes(kw)) ||
+      ['seafood', 'bbq', 'hotpot'].includes(cat) ||
+      /quán nhậu|mồi|nhắm|lai rai|bia/.test(textCore);
+
+    // 1. Điều kiện bắt buộc (Must-match hoặc có món cốt lõi):
+    const hasAtLeastOneMatch = charDishCount > 0 || genDishCount > 0 || storeHasCore;
+    if (!hasAtLeastOneMatch) {
+      penaltyScore += 300;
+    }
+
+    // Loại trừ các quán thuần trà sữa, đồ ngọt, cafe không có đồ nhắm
+    if (['boba', 'bakery', 'dessert'].includes(cat) && !textCore.includes('chân gà') && !textCore.includes('mực') && !textCore.includes('ốc')) {
+      penaltyScore += 300;
+    }
+    // Loại trừ quán chay thuần
+    if (cat === 'vegetarian' || (textCore.includes('chay') && !textCore.includes('mặn'))) {
+      penaltyScore += 300;
+    }
+
+    // 2. Cộng điểm theo mức độ "lai rai":
+    // +5 điểm nếu khớp món đặc trưng lai rai (chân gà sả tắc, khô gà, nem chua, chả ram, mực nướng, ốc/nghêu hấp/nướng, cánh gà chiên mắm, xiên nướng)
+    const hasCharDish = charDishCount > 0 || characteristicLaiRaiDishes.some(kw => name.includes(kw) || rest.includes(kw));
+    if (hasCharDish) {
+      matchMonScore += 65 + Math.min(60, charDishCount * 15);
+    }
+
+    // +3 điểm nếu có món nướng/lẩu/hải sản chế biến phù hợp ăn cùng nhau
+    const hasGenDish = genDishCount > 0 || /nướng|lẩu|hải sản|hấp|rang muối|chiên giòn/.test(textCore);
+    if (hasGenDish) {
+      matchMonScore += 40;
+    }
+
+    // +2 điểm nếu quán mở xuyên trưa/chiều/tối
+    const opensAllDayOrEvening = isEveningOrAllDay(food.openTime);
+    if (opensAllDayOrEvening) {
+      matchTenQuanScore += 25;
+    }
+
+    if (['seafood', 'bbq', 'hotpot'].includes(cat)) {
+      matchTenQuanScore += 40;
+    }
+
+    // 3. Trừ điểm quán lệch tâm trạng:
+    // -6 điểm nếu tên quán/món chủ đạo chỉ là bún thịt nướng, bánh xèo, bánh canh, bò né mà không có món nhắm/lai rai nổi bật
+    const isHeavyMain = heavyPenaltyKws.some(kw => name.includes(kw) || rest.includes(kw));
+    if (isHeavyMain) {
+      if (charDishCount <= 1) {
+        penaltyScore += 260; // Phạt nặng loại bỏ hoàn toàn
+      } else {
+        penaltyScore += 160;
+      }
     }
   }
   if (moodId === 'sweet') {
