@@ -726,15 +726,55 @@ function isEveningOrAllDay(openTime) {
 }
 
 /**
+ * LỚP 1: TỐI ƯU HÓA HIỆU NĂNG - CHUẨN HÓA VĂN BẢN & PRE-COMPUTE CACHE
+ * Chuẩn hóa sẵn văn bản 1 lần duy nhất khi nạp dữ liệu để tìm kiếm & lọc siêu tốc
+ */
+function prepareFoodForFastIndex(food) {
+  if (!food || food._indexed) return food;
+  const name = String(food.name || '');
+  const rest = String(food.restaurant || '');
+  const cat = String(food.category || '');
+  const addr = String(food.address || '') + ' ' + String(food.district || '');
+  const desc = String(food.desc || food.description || '');
+  const tags = Array.isArray(food.tags) ? food.tags.join(' ') : '';
+  const menuStr = Array.isArray(food.menu)
+    ? food.menu.map(m => (m.name || '') + ' ' + (m.description || '') + ' ' + (m.section || '')).join(' ')
+    : '';
+
+  const rawCombined = `${name} ${rest} ${cat} ${addr} ${desc} ${tags} ${menuStr}`.toLowerCase();
+  const stripFn = typeof window !== 'undefined' && window.stripVietnameseAccents ? window.stripVietnameseAccents : (s => s);
+  
+  food._normSearchText = stripFn(rawCombined).toLowerCase();
+  food._rawSearchText = rawCombined;
+  food._normName = name.toLowerCase();
+  food._normRest = rest.toLowerCase();
+  food._normCat = cat.toLowerCase();
+  food._normAddress = addr.toLowerCase();
+  food._moodEvalCache = {};
+  food._indexed = true;
+  return food;
+}
+
+/**
  * Đánh giá điểm quán theo công thức chuẩn hóa:
  * Score(Q, M) = w1 * MatchMón + w2 * MatchTênQuán + w3 * HợpGu - w4 * PhạtLệchNhóm
+ * Tích hợp bộ đệm O(1) Pre-computed Cache: Tính 1 lần, tái sử dụng tức thì khi bấm đổi tâm trạng
  */
 function evaluateMoodScore(food, moodId) {
   if (!food || !moodId) return { finalScore: 0, isValid: true, dishMatches: 0, penalty: 0 };
+  
+  // O(1) Cache hit: trả kết quả ngay tức thì nếu đã tính toán trước đó
+  if (food._moodEvalCache && food._moodEvalCache[moodId]) {
+    return food._moodEvalCache[moodId];
+  }
+
   const rule = MOOD_SCORING_RULES[moodId];
   if (!rule) {
     const hasTag = Array.isArray(food.moodIds) ? food.moodIds.includes(moodId) : true;
-    return { finalScore: hasTag ? 100 : 50, isValid: hasTag, dishMatches: 0, penalty: 0 };
+    const fallbackRes = { finalScore: hasTag ? 100 : 50, isValid: hasTag, dishMatches: 0, penalty: 0 };
+    if (!food._moodEvalCache) food._moodEvalCache = {};
+    food._moodEvalCache[moodId] = fallbackRes;
+    return fallbackRes;
   }
 
   const name = (food.name || '').toLowerCase();
@@ -1001,7 +1041,7 @@ function evaluateMoodScore(food, moodId) {
     isValid = true;
   }
 
-  return {
+  const evalResult = {
     finalScore: Math.round(finalScore),
     isValid,
     dishMatches: dishMatchCount,
@@ -1010,6 +1050,11 @@ function evaluateMoodScore(food, moodId) {
     hopGuScore,
     penaltyScore
   };
+
+  if (!food._moodEvalCache) food._moodEvalCache = {};
+  food._moodEvalCache[moodId] = evalResult;
+
+  return evalResult;
 }
 
 if (typeof window !== 'undefined') {
@@ -1161,6 +1206,7 @@ class FoodApp {
           <img src="${food.image}"
                alt="${food.name}"
                loading="lazy"
+               decoding="async"
                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 ${!status.isOpen ? 'is-closed-img grayscale' : ''}"
                data-name="${(food.name || '').replace(/"/g, '&quot;')}"
                data-restaurant="${(food.restaurant || '').replace(/"/g, '&quot;')}"
@@ -1390,6 +1436,9 @@ class FoodApp {
           }
         });
       }
+
+      // Lớp 1: Chuẩn hóa & xây dựng chỉ mục tìm kiếm nhanh (Fast Index & Mood Score Cache)
+      APP_DATA.foods.forEach(f => prepareFoodForFastIndex(f));
     }
 
     // Initialize components
@@ -1401,6 +1450,9 @@ class FoodApp {
     this.renderMiniMap();
     this.renderNearbyGrid();
     this.syncWishlistAndProfileStats();
+
+    // Lớp 1 & 3: Tự động chạy pre-warm điểm số cho 9 tâm trạng trong lúc nhàn rỗi (idle frames)
+    this.scheduleMoodScorePrewarm();
 
     // Init Swipe Manager
     if (!window.swipeManager && typeof TinderSwipeManager !== 'undefined') {
@@ -1529,6 +1581,44 @@ class FoodApp {
     }
     if (window.lucide) {
       window.lucide.createIcons();
+    }
+  }
+
+  /**
+   * LỚP 1 & 3: Tự động chạy Pre-warm tính trước điểm số 9 tâm trạng trong lúc nhàn rỗi (idle frames)
+   * Giúp biến tác vụ tính toán 2.000 quán thành O(1) instantaneous lookup khi bấm chọn tâm trạng
+   */
+  scheduleMoodScorePrewarm() {
+    if (typeof APP_DATA === 'undefined' || !Array.isArray(APP_DATA.foods) || APP_DATA.foods.length === 0) return;
+    const moods = ['craving', 'comfort', 'stress', 'sweet', 'snack', 'refreshing', 'hangout', 'zen', 'budget'];
+    const foods = APP_DATA.foods;
+    const total = foods.length;
+    let idx = 0;
+    const batchSize = 150;
+
+    const runChunk = () => {
+      const end = Math.min(idx + batchSize, total);
+      for (let i = idx; i < end; i++) {
+        const f = foods[i];
+        if (!f) continue;
+        for (let m = 0; m < moods.length; m++) {
+          evaluateMoodScore(f, moods[m]);
+        }
+      }
+      idx = end;
+      if (idx < total) {
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(runChunk, { timeout: 100 });
+        } else {
+          setTimeout(runChunk, 16);
+        }
+      }
+    };
+
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(runChunk, { timeout: 120 });
+    } else {
+      setTimeout(runChunk, 30);
     }
   }
 
@@ -3275,6 +3365,7 @@ class FoodApp {
 
     const hasSearch = Boolean(this.searchQuery && this.searchQuery.trim());
     const q = (this.searchQuery || '').trim().toLowerCase();
+    const normQ = hasSearch ? (typeof window !== 'undefined' && window.stripVietnameseAccents ? window.stripVietnameseAccents(q) : q).toLowerCase() : '';
 
     // Cập nhật tiêu đề & nút đóng tìm kiếm khi đang search
     const searchSubTitles = [document.getElementById('mood-section-search-subtitle'), document.getElementById('mood-section-search-subtitle-desktop')].filter(Boolean);
@@ -3357,63 +3448,59 @@ class FoodApp {
       }
     }
 
-    // Apply Filters (Lọc theo từ khóa tìm kiếm & bộ lọc)
+    // Apply Filters (Lớp 4: Lọc điều kiện rẻ trước, tính nặng sau)
     let filteredFoods = baseFoods.filter(food => {
-      // -1. Màng lọc chất lượng dữ liệu: loại bỏ quán thiếu ảnh, rating < 4.0, quán đóng cửa / địa chỉ ảo
+      // 1. Màng lọc chất lượng dữ liệu
       if (typeof window.isValidQualityFood === 'function' && !window.isValidQualityFood(food)) {
         return false;
       }
 
-      // Quán chưa mở cửa: nếu đang bật lọc quán đang mở thì ẩn đi
-      const st = window.getRestaurantStatus ? window.getRestaurantStatus(food, now) : { isOpen: true };
+      // 2. Trạng thái quán mở cửa (Kiểm tra nhanh)
       if (this.moodFilter?.openOnly !== false) {
+        const st = window.getRestaurantStatus ? window.getRestaurantStatus(food, now) : { isOpen: true };
         if (!st || !st.isOpen) {
           return false;
         }
       }
 
-      // 0. Khớp từ khóa tìm kiếm
-      if (hasSearch) {
-        const nameMatch = (food.name || '').toLowerCase().includes(q);
-        const restMatch = (food.restaurant || '').toLowerCase().includes(q);
-        const addrMatch = (food.address || food.district || '').toLowerCase().includes(q);
-        const descMatch = (food.desc || '').toLowerCase().includes(q);
-        const catMatch  = (food.category || '').toLowerCase().includes(q);
-        const tagsMatch = Array.isArray(food.tags) && food.tags.some(t => String(t).toLowerCase().includes(q));
-        if (!nameMatch && !restMatch && !addrMatch && !descMatch && !catMatch && !tagsMatch) {
-          return false;
-        }
-      }
-
-      // 1. Loại món (Categories filter)
-      const selectedCats = this.moodFilter?.selectedCategories || [];
-      if (selectedCats.length > 0) {
-        if (!matchCategories(food, selectedCats)) return false;
-      }
-
-      // 2. Bán kính quét (Radius)
-      if (this.moodFilter?.maxRadius && this.moodFilter.maxRadius > 0) {
-        if ((food.distance || 0) > this.moodFilter.maxRadius) return false;
-      }
-
-      // 3. Đi ăn cùng ai? (Companion filter)
-      if (this.moodFilter?.companion && !matchFoodCompanion(food, this.moodFilter.companion)) {
-        return false;
-      }
-
-      // 4. Có trên ShopeeFood
+      // 3. Có trên ShopeeFood (Boolean check siêu rẻ)
       if (this.moodFilter?.shopeeOnly) {
         const hasShopee = window.hasShopeeDelivery ? window.hasShopeeDelivery(food) : (food.hasShopeeDelivery === true);
         if (!hasShopee) return false;
       }
 
-      // 5. Đánh giá cao
+      // 4. Đánh giá cao (Number check siêu rẻ)
       if (this.moodFilter?.highRatingOnly) {
         if ((food.rating || 0) < 4.5) return false;
       }
 
-      // 6. Ràng buộc thông minh theo tâm trạng:
-      // Khi người dùng gõ tìm kiếm cụ thể (hasSearch), ưu tiên từ khóa tìm kiếm hơn tâm trạng
+      // 5. Bán kính quét (Radius)
+      if (this.moodFilter?.maxRadius && this.moodFilter.maxRadius > 0) {
+        if ((food.distance || 0) > this.moodFilter.maxRadius) return false;
+      }
+
+      // 6. Loại món (Categories filter)
+      const selectedCats = this.moodFilter?.selectedCategories || [];
+      if (selectedCats.length > 0) {
+        if (!matchCategories(food, selectedCats)) return false;
+      }
+
+      // 7. Đi ăn cùng ai? (Companion filter)
+      if (this.moodFilter?.companion && !matchFoodCompanion(food, this.moodFilter.companion)) {
+        return false;
+      }
+
+      // 8. Khớp từ khóa tìm kiếm (Dùng Normalized Index 1 phép so khớp duy nhất)
+      if (hasSearch) {
+        if (!food._normSearchText) prepareFoodForFastIndex(food);
+        const hitRaw = food._rawSearchText && food._rawSearchText.includes(q);
+        const hitNorm = normQ && food._normSearchText && food._normSearchText.includes(normQ);
+        if (!hitRaw && !hitNorm) {
+          return false;
+        }
+      }
+
+      // 9. Ràng buộc tâm trạng (Pre-computed / Cache O(1))
       if (!hasSearch && activeMoodId && !this.doesFoodMatchMood(food, activeMoodId)) {
         return false;
       }
@@ -3890,21 +3977,35 @@ class FoodApp {
       this.isMoodsExpanded = true;
     }
 
+    // Lớp 3: Phản hồi thị giác tức thì (< 5ms) cho thanh chọn tâm trạng & Header
     this.renderMoodSelector();
     this.renderHeader();
-    this.renderBentoAndFeed();
-    this.renderFoodGrid();
-    this.updateBentoStats();
 
-    // Reload Swipe deck with items matching this mood
-    if (window.swipeManager) {
-      window.swipeManager.loadCards(this.getFoodsForCurrentMood());
+    // Lớp 3: Debounce & Stale Render Cancellation
+    // Hủy bỏ lần tính toán/render DOM cũ nếu người dùng nhấn chuyển tâm trạng liên tục
+    if (this._moodSwitchDebounceTimer) {
+      clearTimeout(this._moodSwitchDebounceTimer);
     }
+    this._moodRenderToken = (this._moodRenderToken || 0) + 1;
+    const currentToken = this._moodRenderToken;
 
-    // Refresh location & taste recommendations with new mood weighting
-    if (window.tasteManager) {
-      window.tasteManager.renderLocationRecommendations();
-    }
+    this._moodSwitchDebounceTimer = setTimeout(() => {
+      if (currentToken !== this._moodRenderToken) return;
+
+      this.renderBentoAndFeed();
+      this.renderFoodGrid();
+      this.updateBentoStats();
+
+      // Reload Swipe deck with items matching this mood
+      if (window.swipeManager) {
+        window.swipeManager.loadCards(this.getFoodsForCurrentMood());
+      }
+
+      // Refresh location & taste recommendations with new mood weighting
+      if (window.tasteManager) {
+        window.tasteManager.renderLocationRecommendations();
+      }
+    }, 45);
 
     this.showToast(`Đã chọn tâm trạng: ${APP_DATA.moods.find(m => m.id === moodId)?.label}`);
   }
