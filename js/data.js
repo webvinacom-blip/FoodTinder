@@ -5148,49 +5148,13 @@ const APP_DATA = {
       tags: ["#Đậm_đà", "#Giòn_rụm", "#Thèm_thịt", "#Đặc_sản"]
     },
     {
-      id: "snack",
-      emoji: "🍢",
-      label: "Thèm ăn vặt",
-      color: "#FF6B6B",
-      glow: "rgba(255, 107, 107, 0.45)",
-      desc: "Bánh tráng nướng, nem nướng, chân gà, xiên que, cá viên, ốc vỉa hè ăn vặt mê ly",
-      tags: ["#Ăn_vặt", "#Bánh_tráng", "#Xiên_que", "#Chân_gà", "#Nem_nướng", "#Cá_viên"]
-    },
-    {
-      id: "seafood",
-      emoji: "🦞",
-      label: "Hải sản",
-      color: "#0984E3",
-      glow: "rgba(9, 132, 227, 0.45)",
-      desc: "Đặc sản biển Quy Nhơn tôm, cua, mực, ốc tươi rói ngọt lịm",
-      tags: ["#Hải_sản", "#Tôm_cua", "#Mực_lá", "#Ốc_biển", "#Đặc_sản_biển"]
-    },
-    {
-      id: "hangout",
-      emoji: "🍻",
-      label: "Lai rai",
-      color: "#E17055",
-      glow: "rgba(225, 112, 85, 0.45)",
-      desc: "Bia lạnh mồi bén, nem nướng mực nướng xì xèo hàn huyên cùng bạn bè",
-      tags: ["#Lai_rai", "#Mồi_bén", "#Bia_lạnh", "#Chiến_hữu", "#Hàn_huyên"]
-    },
-    {
-      id: "sweet",
-      emoji: "🍰",
-      label: "Thèm ngọt",
-      color: "#FD79A8",
-      glow: "rgba(253, 121, 168, 0.45)",
-      desc: "Chè thập cẩm, kem gelato, bánh ngọt, trà sữa ngọt ngào nạp năng lượng hạnh phúc",
-      tags: ["#Thèm_ngọt", "#Chè_ngon", "#Kem_gelato", "#Bánh_ngọt", "#Trà_sữa"]
-    },
-    {
-      id: "refreshing",
-      emoji: "🧊",
-      label: "Giải nhiệt",
-      color: "#00CEC9",
-      glow: "rgba(0, 206, 201, 0.4)",
-      desc: "Trà trái cây nhiệt đới, dừa tươi, sinh tố mát lạnh đập tan oi bức",
-      tags: ["#Giải_nhiệt", "#Mát_lạnh", "#Trà_trái_cây", "#Nước_ép", "#Sinh_tố"]
+      id: "comfort",
+      emoji: "🥺",
+      label: "Cần vỗ về",
+      color: "#FFB088",
+      glow: "rgba(255, 176, 136, 0.4)",
+      desc: "Cần món ấm áp, ngọt dịu để nạp lại tinh thần",
+      tags: ["#Ấm_áp", "#Ngọt_ngào", "#Thanh_đạm", "#Vỗ_về"]
     },
     {
       id: "stress",
@@ -5202,13 +5166,40 @@ const APP_DATA = {
       tags: ["#Xả_stress", "#Đồ_cay", "#Giòn_rụm", "#Cay_xé_lưỡi", "#Nhai_đã_miệng"]
     },
     {
-      id: "comfort",
-      emoji: "🥺",
-      label: "Cần vỗ về",
-      color: "#FFB088",
-      glow: "rgba(255, 176, 136, 0.4)",
-      desc: "Cần món ấm áp, ngọt dịu để nạp lại tinh thần",
-      tags: ["#Ấm_áp", "#Ngọt_ngào", "#Thanh_đạm", "#Vỗ_về"]
+      id: "sweet",
+      emoji: "🍰",
+      label: "Thèm đồ ngọt",
+      color: "#FD79A8",
+      glow: "rgba(253, 121, 168, 0.45)",
+      desc: "Chè thập cẩm, kem gelato, bánh ngọt, trà sữa ngọt ngào nạp năng lượng hạnh phúc",
+      tags: ["#Thèm_đồ_ngọt", "#Chè_ngon", "#Kem_gelato", "#Bánh_ngọt", "#Trà_sữa"]
+    },
+    {
+      id: "snack",
+      emoji: "🍢",
+      label: "Thèm ăn vặt",
+      color: "#FF6B6B",
+      glow: "rgba(255, 107, 107, 0.45)",
+      desc: "Bánh tráng nướng, nem nướng, chân gà, xiên que, cá viên, ốc vỉa hè ăn vặt mê ly",
+      tags: ["#Ăn_vặt", "#Bánh_tráng", "#Xiên_que", "#Chân_gà", "#Nem_nướng", "#Cá_viên"]
+    },
+    {
+      id: "refreshing",
+      emoji: "🧊",
+      label: "Giải nhiệt",
+      color: "#00CEC9",
+      glow: "rgba(0, 206, 201, 0.4)",
+      desc: "Trà trái cây nhiệt đới, dừa tươi, sinh tố mát lạnh đập tan oi bức",
+      tags: ["#Giải_nhiệt", "#Mát_lạnh", "#Trà_trái_cây", "#Nước_ép", "#Sinh_tố"]
+    },
+    {
+      id: "hangout",
+      emoji: "🍻",
+      label: "Lai rai",
+      color: "#E17055",
+      glow: "rgba(225, 112, 85, 0.45)",
+      desc: "Bia lạnh mồi bén, nem nướng mực nướng xì xèo hàn huyên cùng bạn bè",
+      tags: ["#Lai_rai", "#Mồi_bén", "#Bia_lạnh", "#Chiến_hữu", "#Hàn_huyên"]
     },
     {
       id: "zen",
@@ -5227,24 +5218,6 @@ const APP_DATA = {
       glow: "rgba(30, 144, 255, 0.4)",
       desc: "Tìm quán ngon bổ rẻ chuẩn tiêu chí sinh viên (giá từ <= 50k)",
       tags: ["#Ngon_bổ_rẻ", "#Sinh_viên", "#Bình_dân", "#Tiết_kiệm", "#Dưới_50k"]
-    },
-    {
-      id: "celebrate",
-      emoji: "🎉",
-      label: "Tự thưởng",
-      color: "#FFA502",
-      glow: "rgba(255, 165, 2, 0.4)",
-      desc: "Vừa đạt thành tựu, thưởng ngay bữa tiệc hoành tráng sang chảnh",
-      tags: ["#Tự_thưởng", "#Hải_sản", "#Sang_chảnh", "#Ăn_ngập_mặt"]
-    },
-    {
-      id: "date",
-      emoji: "🍷",
-      label: "Hẹn hò",
-      color: "#E84393",
-      glow: "rgba(232, 67, 147, 0.4)",
-      desc: "Không gian lãng mạn, đồ ăn tinh tế cho buổi hẹn hoàn hảo",
-      tags: ["#Hẹn_hò", "#Lãng_mạn", "#View_đẹp", "#Tinh_tế"]
     }
   ],
 

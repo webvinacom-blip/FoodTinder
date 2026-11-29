@@ -571,7 +571,7 @@ const MOOD_SCORING_RULES = {
     }
   },
   sweet: {
-    label: 'Thèm ngọt',
+    label: 'Thèm đồ ngọt',
     includeKeywords: [
       'bánh ngọt', 'tiệm bánh', 'bánh kem', 'bánh su kem', 'bánh flan', 'tiramisu',
       'croissant', 'chè', 'kem', 'kem xôi', 'gelato', 'sữa chua', 'tàu hũ',
@@ -946,7 +946,7 @@ class FoodApp {
     this.currentTab = 'home';
     this.likedFoods = [];
     this.willReturnFoods = [];
-    this.currentMood = (typeof APP_DATA !== 'undefined' && APP_DATA.currentMoodId) ? APP_DATA.currentMoodId : 'rainy_hotpot';
+    this.currentMood = (typeof APP_DATA !== 'undefined' && APP_DATA.currentMoodId) ? APP_DATA.currentMoodId : 'craving';
     this.isPhoneFrame = true;
     this.searchQuery = '';
     this.feedLimit = 24;
@@ -967,7 +967,7 @@ class FoodApp {
   ensureMoodFilter() {
     if (!this.moodFilter) {
       this.moodFilter = {
-        moodId: this.currentMood || (typeof APP_DATA !== 'undefined' && APP_DATA.currentMoodId) || 'rainy_hotpot',
+        moodId: this.currentMood || (typeof APP_DATA !== 'undefined' && APP_DATA.currentMoodId) || 'craving',
         selectedCategories: [],
         maxRadius: 0,
         companion: 'all',
