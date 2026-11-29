@@ -1832,6 +1832,17 @@
 </div>
 
 <!-- ══════════════════════════════════════════
+     SNACK STORE DETAIL MODAL (CHI TIẾT CỬA HÀNG ĂN VẶT & CHỌN MÓN)
+══════════════════════════════════════════ -->
+<div id="snack-store-modal" class="modal-backdrop hidden" style="align-items:center; justify-content:center; padding:16px; z-index:220;" onclick="if(event.target === this) window.groceryManager && window.groceryManager.closeStoreModal()">
+  <div class="modal-sheet w-full max-w-2xl bg-white rounded-[24px] sm:rounded-[28px] overflow-hidden shadow-2xl border border-stone-200 flex flex-col max-h-[90vh]">
+    <div id="snack-store-modal-content" class="flex flex-col h-full overflow-hidden min-h-0">
+      <!-- Dynamic content rendered by GroceryManager -->
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
      ADMIN LINK IMPORTER MODAL (NẠP LINK SHOPEE HÀNG LOẠT)
 ══════════════════════════════════════════ -->
 <div id="grocery-importer-modal" class="modal-backdrop hidden" style="align-items:center; justify-content:center; padding:16px; z-index:220;" onclick="if(event.target === this) window.groceryManager.closeImporterModal()">
@@ -1871,7 +1882,7 @@
 <script src="js/chat.js?v=3.8.3"></script>
 <script src="js/auth.js?v=3.8.3"></script>
 <script src="js/data-loader.js?v=3.8.3"></script>
-<script src="js/grocery.js?v=3.8.3"></script>
+<script src="js/grocery.js?v=3.8.4"></script>
 <script src="js/app.js?v=3.8.3"></script>
 
 <script>
