@@ -640,23 +640,23 @@ const MOOD_SCORING_RULES = {
   zen: {
     label: 'Thanh tịnh',
     includeKeywords: [
-      'chay', 'thuần chay', 'vegan', 'lẩu nấm', 'cơm chay', 'bún chay', 'mì chay',
+      'chay', 'thuần chay', 'vegan', 'lẩu nấm', 'lẩu chay', 'cơm chay', 'bún chay', 'mì chay',
       'bánh mì chay', 'gỏi cuốn chay', 'đồ chay', 'món chay', 'quán chay', 'tiệm chay',
-      'ẩm thực chay', 'tịnh tâm', 'an lạc', 'thiện duyên', 'bồ đề', 'tâm thiện',
-      'trà thảo mộc', 'sữa hạt', 'sữa đậu nành', 'nước ép', 'nước dừa', 'nấm'
+      'ẩm thực chay', 'tịnh tâm', 'an lạc', 'thiện duyên', 'bồ đề', 'tâm thiện', 'hoan hỉ'
     ],
     penaltyKeywords: [
       'bánh hỏi', 'phở', 'hủ tiếu', 'bánh canh', 'bún bò', 'bún riêu', 'bún chả cá', 'bún chả',
       'cơm gà', 'cơm tấm', 'cơm sườn', 'hải sản', 'tôm', 'cua', 'ghẹ', 'mực', 'ốc',
-      'heo', 'bò', 'gà', 'sườn', 'thịt', 'chả cá', 'bò né', 'gà rán', 'chân gà', 'nem chua', 'nem nướng'
+      'heo', 'bò', 'gà', 'sườn', 'thịt', 'chả cá', 'bò né', 'gà rán', 'chân gà', 'nem chua', 'nem nướng',
+      'cafe', 'cà phê', 'trà tắc', 'nước dừa', 'nước ép', 'trà sữa', 'sinh tố', 'boba'
     ],
     preferredCategories: ['vegetarian'],
-    penaltyCategories: ['seafood', 'bbq', 'hotpot', 'noodles', 'rice', 'streetfood'],
+    penaltyCategories: ['seafood', 'bbq', 'hotpot', 'noodles', 'rice', 'streetfood', 'cafe', 'boba', 'drink'],
     strictCheck: true,
     clusters: {
-      pure_vegan: ['cơm chay', 'bún chay', 'mì chay', 'chay', 'thuần chay', 'vegan', 'đồ chay'],
-      hotpot_mushroom: ['lẩu nấm', 'gỏi cuốn chay', 'bánh mì chay', 'nấm'],
-      detox_drinks: ['trà thảo mộc', 'sữa hạt', 'sữa đậu nành', 'nước ép', 'nước dừa']
+      rice_noodles_chay: ['cơm chay', 'bún chay', 'mì chay', 'bánh mì chay'],
+      hotpot_chay: ['lẩu nấm', 'lẩu chay', 'gỏi cuốn chay', 'nấm'],
+      pure_vegan: ['thuần chay', 'vegan', 'đồ chay', 'món chay', 'ẩm thực chay']
     }
   },
   budget: {
@@ -932,14 +932,14 @@ function evaluateMoodScore(food, moodId) {
     if (isSavoryMeal && dishMatchCount === 0) penaltyScore += 300;
   }
   if (moodId === 'zen') {
-    // Bước A: Đặt quy tắc "Phải có dấu hiệu chay/thuần chay" (Strict Match)
+    // Bước A: Quy tắc "Phải có dấu hiệu chay / thuần chay" (Strict Match)
     const strictVegKeywords = [
-      'chay', 'thuần chay', 'thuan chay', 'vegan', 'lẩu nấm', 'lau nam',
+      'chay', 'thuần chay', 'thuan chay', 'vegan', 'lẩu nấm', 'lau nam', 'lẩu chay', 'lau chay',
       'cơm chay', 'com chay', 'bún chay', 'bun chay', 'mì chay', 'mi chay',
       'bánh mì chay', 'banh mi chay', 'gỏi cuốn chay', 'goi cuon chay',
       'đồ chay', 'do chay', 'quán chay', 'quan chay', 'tiệm chay', 'tiem chay',
       'ẩm thực chay', 'am thuc chay', 'an lạc', 'an lac', 'tịnh tâm', 'tinh tam',
-      'thiện duyên', 'thien duyen', 'bồ đề', 'bo de', 'tâm thiện', 'tam thien', 'hoan hỉ'
+      'thiện duyên', 'thien duyen', 'bồ đề', 'bo de', 'tâm thiện', 'tam thien', 'hoan hỉ', 'hoan hi'
     ];
 
     const isDirectVegVenue = cat === 'vegetarian' ||
@@ -954,9 +954,7 @@ function evaluateMoodScore(food, moodId) {
       }
     });
 
-    // Bước B: Loại trừ / phạt nặng các quán món mặn
-    // Nếu tên quán hoặc danh mục chính chứa các từ khóa món mặn:
-    // bánh hỏi, phở, hủ tiếu, bánh canh, bún bò, bún riêu, bún chả cá, cơm gà, cơm tấm, hải sản, tôm, cua, ghẹ, mực, ốc, heo, bò, gà (mà không đi kèm chay / vegan)
+    // Bước B: Loại trừ / phạt nặng các quán món mặn (bánh hỏi, phở, bún bò, hải sản, heo, bò, gà...)
     const meatKeywords = [
       'bánh hỏi', 'banh hoi', 'phở', 'pho', 'hủ tiếu', 'hu tieu', 'bánh canh', 'banh canh',
       'bún bò', 'bun bo', 'bún riêu', 'bun rieu', 'bún chả cá', 'bun cha ca', 'bún chả', 'bun cha',
@@ -982,33 +980,19 @@ function evaluateMoodScore(food, moodId) {
       return false;
     });
 
-    if (hasMeatInShopNameOrCat) {
-      penaltyScore += 600; // Loại thẳng khỏi danh sách thanh_tinh
-    }
+    // Bước C: Loại trừ triệt để quán cà phê, trà tắc, nước dừa, nước ép thông thường không có đồ chay rõ ràng
+    const drinkKeywords = ['cafe', 'cà phê', 'trà tắc', 'nước dừa', 'nước ép', 'trà sữa', 'sinh tố', 'boba'];
+    const isGenericDrinkShop = (cat === 'cafe' || cat === 'boba' || cat === 'drink' || drinkKeywords.some(kw => rest.includes(kw) || name.includes(kw))) &&
+      !rest.includes('chay') && !name.includes('chay') && !rest.includes('vegan') && !name.includes('vegan');
 
-    // Đồ uống thanh lọc / nước ép / trà thảo mộc nhẹ bụng (Tùy chọn) - Bắt buộc KHÔNG chứa món mặn
-    const detoxKeywords = ['trà thảo mộc', 'tra thao moc', 'sữa hạt', 'sua hat', 'sữa đậu nành', 'sua dau nanh', 'nước ép', 'nuoc ep', 'nước dừa', 'nuoc dua', 'nha đam', 'nha dam'];
-    const hasSavoryInDetox = meatKeywords.some(kw => textCore.includes(kw) || menuItems.some(it => (it.name || '').toLowerCase().includes(kw)));
-    const isDetoxDrink = ['cafe', 'drink', 'beverage'].includes(cat) &&
-      detoxKeywords.some(kw => textCore.includes(kw)) &&
-      !hasSavoryInDetox &&
-      !hasMeatInShopNameOrCat;
+    // Điều kiện duy nhất được duyệt cho Thanh Tịnh: Phải là quán thuần chay / có món chay cốt lõi và không dính món mặn/quán nước thông thường
+    const isPureVegVenue = (isDirectVegVenue || coreVegDishCount > 0) && !hasMeatInShopNameOrCat && !isGenericDrinkShop;
 
-    const isEligibleVeg = (isDirectVegVenue || coreVegDishCount > 0) && !hasMeatInShopNameOrCat;
-    const isEligibleDetox = isDetoxDrink && !hasMeatInShopNameOrCat;
-
-    if (!isEligibleVeg && !isEligibleDetox) {
-      penaltyScore += 600; // Không có dấu hiệu chay và không phải đồ uống thanh lọc: loại thẳng
-    }
-
-    if (isEligibleVeg) {
-      // Ưu tiên tuyệt đối những quán chay
-      matchMonScore += 160 + Math.min(80, coreVegDishCount * 25);
+    if (!isPureVegVenue) {
+      penaltyScore += 600; // Loại thẳng 100% quán không thuần chay
+    } else {
+      matchMonScore += 200 + Math.min(80, coreVegDishCount * 25);
       matchTenQuanScore += 60;
-    } else if (isEligibleDetox) {
-      // Đồ uống thanh lọc nhẹ bụng có mức điểm vừa phải, không vượt qua các quán chay cốt lõi
-      matchMonScore += 50;
-      matchTenQuanScore += 20;
     }
   }
   if (moodId === 'seafood') {
