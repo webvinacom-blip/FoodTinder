@@ -1666,6 +1666,9 @@ class FoodApp {
     // Lớp 1 & 3: Tự động chạy pre-warm điểm số cho 9 tâm trạng trong lúc nhàn rỗi (idle frames)
     this.scheduleMoodScorePrewarm();
 
+    // Nạp liên kết Shopee Affiliate tùy chỉnh từ file cấu hình (nếu có cập nhật mới)
+    this.loadAffiliateLinks();
+
     // Init Swipe Manager
     if (!window.swipeManager && typeof TinderSwipeManager !== 'undefined') {
       window.swipeManager = new TinderSwipeManager('swipe-deck-container');
@@ -5631,6 +5634,26 @@ class FoodApp {
     `;
   }
 
+  async loadAffiliateLinks() {
+    try {
+      const res = await fetch('shopee-affiliate-links.json');
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.stores && typeof window !== 'undefined') {
+          if (!window.SHOPEE_AFFILIATE_MAP) window.SHOPEE_AFFILIATE_MAP = {};
+          for (const [sid, info] of Object.entries(data.stores)) {
+            const url = typeof info === 'string' ? info : (info.affiliateUrl || '');
+            if (url) {
+              window.SHOPEE_AFFILIATE_MAP[sid] = url;
+            }
+          }
+        }
+      }
+    } catch (e) {
+      // Offline fallback: Dùng cấu hình nhúng sẵn trong js/data.js
+    }
+  }
+
   openShopeeFoodDelivery(foodId) {
     const food = (APP_DATA.foods || []).find(f => f.id === foodId);
     if (!food) return;
@@ -5648,18 +5671,11 @@ class FoodApp {
       window.authManager.trackStat('shopeeOrders', 1);
     }
 
-    const cleanName = typeof cleanRestaurantNameForMaps === 'function'
-      ? cleanRestaurantNameForMaps(food.restaurant || food.name || '')
-      : (food.restaurant || food.name || '');
-    const searchFallback = `https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=${encodeURIComponent(cleanName)}`;
-
-    const deliveryUrl = (food.deliveryUrl && food.deliveryUrl.startsWith('http') && !food.deliveryUrl.includes('danh-sach-dia-diem'))
-      ? food.deliveryUrl
-      : (food.deliveryUrl && food.deliveryUrl.startsWith('http')
-          ? food.deliveryUrl
-          : (food.deliverySearchUrl && food.deliverySearchUrl.startsWith('http')
-              ? food.deliverySearchUrl
-              : searchFallback));
+    // Áp dụng cơ chế Hybrid Resolver để lấy link Affiliate Shopee (kèm Sub_ID) hoặc fallback link gốc ShopeeFood
+    const currentMoodId = this.currentMood || (APP_DATA && APP_DATA.currentMoodId) || '';
+    const deliveryUrl = typeof window.getShopeeAffiliateUrl === 'function'
+      ? window.getShopeeAffiliateUrl(food, 'delivery_modal', currentMoodId)
+      : (food.deliveryUrl || `https://shopeefood.vn/binh-dinh`);
 
     const modal = document.getElementById('delivery-modal');
     const content = document.getElementById('delivery-modal-content');

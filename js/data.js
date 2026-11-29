@@ -1424,6 +1424,13 @@ function classifyFood(f) {
 }
 
 // Chuẩn hóa địa chỉ cho Google Maps
+const SHOPEE_AFFILIATE_MAP = {
+  "1177055": "https://s.shopee.vn/phuclong_quynhon", // Phúc Long - Trà & Cà Phê - Nguyễn Thiếp
+  "1178627": "https://s.shopee.vn/jollibee_quynhon", // Jollibee - Gà Rán & Mì Ý - Quy Nhơn
+  "1236019": "https://s.shopee.vn/katinat_quynhon", // KATINAT Saigon Kafe - Nguyễn Lạc
+  "1292337": "https://s.shopee.vn/highlands_zbeach", // Highlands Coffee - Z Beach Quy Nhơn
+};
+
 function normalizeStoreAddress(rawAddress, district = '', cityId = 'quynhon') {
   if (!rawAddress || typeof rawAddress !== 'string') {
     rawAddress = district || 'Quy Nhơn';
@@ -1585,7 +1592,66 @@ function buildGoogleMapsDirectionsUrl(store, origin = null) {
   return `https://www.google.com/maps/dir/?api=1&${originParam}${destinationParam}${placeIdParam}`;
 }
 
+// =========================================================================
+// CƠ CHẾ HYBRID RESOLVER - LIÊN KẾT ĐẶT HÀNG SHOPEEFOOD & SHOPEE AFFILIATE
+// =========================================================================
+function getShopeeAffiliateUrl(food, placement = 'card_btn', moodId = '') {
+  if (!food) return 'https://shopeefood.vn/binh-dinh';
+
+  const foodId = String(food.id || '');
+  const cleanName = typeof cleanRestaurantNameForMaps === 'function'
+    ? cleanRestaurantNameForMaps(food.restaurant || food.name || '')
+    : (food.restaurant || food.name || '');
+
+  // 1. Kiểm tra link affiliate đã tạo thủ công (ưu tiên cao nhất)
+  let baseAffiliateUrl = '';
+  if (food.affiliateUrl && typeof food.affiliateUrl === 'string' && food.affiliateUrl.trim().startsWith('http')) {
+    baseAffiliateUrl = food.affiliateUrl.trim();
+  } else if (typeof SHOPEE_AFFILIATE_MAP !== 'undefined') {
+    if (foodId && SHOPEE_AFFILIATE_MAP[foodId]) {
+      const entry = SHOPEE_AFFILIATE_MAP[foodId];
+      baseAffiliateUrl = typeof entry === 'string' ? entry : (entry.affiliateUrl || '');
+    } else if (food.restaurant && SHOPEE_AFFILIATE_MAP[food.restaurant.trim()]) {
+      const entry = SHOPEE_AFFILIATE_MAP[food.restaurant.trim()];
+      baseAffiliateUrl = typeof entry === 'string' ? entry : (entry.affiliateUrl || '');
+    }
+  }
+
+  // 2. Nếu có link Affiliate, gắn kèm Sub_IDs để theo dõi click & hoa hồng trên Dashboard
+  if (baseAffiliateUrl) {
+    try {
+      const urlObj = new URL(baseAffiliateUrl);
+      if (!urlObj.searchParams.has('sub_id1')) urlObj.searchParams.set('sub_id1', 'foodfinder_web');
+      if (placement) urlObj.searchParams.set('sub_id2', placement);
+      if (moodId) urlObj.searchParams.set('sub_id3', moodId);
+      if (foodId && !urlObj.searchParams.has('sub_id4')) urlObj.searchParams.set('sub_id4', `store_${foodId}`);
+      return urlObj.toString();
+    } catch (e) {
+      // Trường hợp URL rút gọn s.shopee.vn/xxxx
+      const sep = baseAffiliateUrl.includes('?') ? '&' : '?';
+      const params = [];
+      if (!baseAffiliateUrl.includes('sub_id1=')) params.push('sub_id1=foodfinder_web');
+      if (placement && !baseAffiliateUrl.includes('sub_id2=')) params.push(`sub_id2=${encodeURIComponent(placement)}`);
+      if (moodId && !baseAffiliateUrl.includes('sub_id3=')) params.push(`sub_id3=${encodeURIComponent(moodId)}`);
+      if (foodId && !baseAffiliateUrl.includes('sub_id4=')) params.push(`sub_id4=store_${encodeURIComponent(foodId)}`);
+      return params.length > 0 ? `${baseAffiliateUrl}${sep}${params.join('&')}` : baseAffiliateUrl;
+    }
+  }
+
+  // 3. Cơ chế Fallback an toàn (Hybrid): Quán chưa có link affiliate thủ công -> Dùng link gốc ShopeeFood
+  if (food.deliveryUrl && food.deliveryUrl.startsWith('http') && !food.deliveryUrl.includes('danh-sach-dia-diem')) {
+    return food.deliveryUrl;
+  }
+  if (food.deliverySearchUrl && food.deliverySearchUrl.startsWith('http')) {
+    return food.deliverySearchUrl;
+  }
+
+  return `https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=${encodeURIComponent(cleanName)}`;
+}
+
 if (typeof window !== "undefined") {
+  window.SHOPEE_AFFILIATE_MAP = SHOPEE_AFFILIATE_MAP;
+  window.getShopeeAffiliateUrl = getShopeeAffiliateUrl;
   window.PERMANENTLY_CLOSED_BLACKLIST = PERMANENTLY_CLOSED_BLACKLIST;
   window.PERMANENTLY_CLOSED_KEYWORDS = PERMANENTLY_CLOSED_KEYWORDS;
   window.isPermanentlyClosedRestaurant = isPermanentlyClosedRestaurant;
@@ -1605,6 +1671,8 @@ if (typeof window !== "undefined") {
 }
 
 const APP_DATA = {
+  SHOPEE_AFFILIATE_MAP: SHOPEE_AFFILIATE_MAP,
+  getShopeeAffiliateUrl: getShopeeAffiliateUrl,
   calculateDistanceKm: calculateDistanceKm,
   formatDistanceText: formatDistanceText,
   isFakeDummyFood: isFakeDummyFood,

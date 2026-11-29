@@ -1,0 +1,706 @@
+{
+  "description": "Template danh sách quán ưu tiên gắn link Shopee Affiliate",
+  "total": 100,
+  "stores": [
+    {
+      "id": 1236019,
+      "name": "KATINAT Saigon Kafe - Nguyễn Lạc",
+      "address": "19 - 19A Nguyễn Lạc, P. Trần Phú",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/katinat-nguyen-lac-quy-nhon",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1292337,
+      "name": "Highlands Coffee - Z Beach Quy Nhơn",
+      "address": "234 Xuân Diệu, P. Trần Phú",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/highlands-coffee-z-beach-quy-nhon",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1177055,
+      "name": "Phúc Long - Trà & Cà Phê - Nguyễn Thiếp",
+      "address": "1A Nguyễn Thiếp, P. Trần Phú",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/phuc-long-nguyen-thiep",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1180515,
+      "name": "Mì Cay Seoul - Lê Hồng Phong",
+      "address": "227 Lê Hồng Phong, P. Lê Hồng Phong",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/mi-cay-seoul-le-hong-phong",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1178627,
+      "name": "Jollibee - Gà Rán & Mì Ý - Quy Nhơn",
+      "address": "496 Trần Hưng Đạo, P. Trần Hưng Đạo",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-va-mi-y-jollibee-ec-quy-nhon-2",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1222532,
+      "name": "Mì Cay Seoul - Nguyễn Thái Học",
+      "address": "Số 335A Nguyễn Thái Học, P. Ngô Mây",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/mi-cay-seoul-nguyen-thai-hoc",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1181123,
+      "name": "Highlands Coffee - Trà, Cà Phê & Bánh - Go! Mall Quy Nhơn",
+      "address": "L1 – S Khu Đô Thị Xanh Gò Vũng Chùa, P. Ghềnh Ráng",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/highlands-coffee-tra-ca-phe-banh-go-mall-quy-nhon",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1242077,
+      "name": "Gà Rán FKT - Quy Nhơn",
+      "address": "01 Nguyễn Tất Thành, P. Trần Phú",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-fkt-quy-nhon",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1180382,
+      "name": "Gà Rán & Burger Lotteria - Quy Nhơn Go",
+      "address": "Tầng 1 Khu Đô Thị Xanh Vũng Chua, P.Ghềnh Ráng",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-burger-lotteria-quy-nhon-go",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1177355,
+      "name": "Pizza Hut - Go Quy Nhơn",
+      "address": "Vị trí 1S9, khu Đô thị Xanh Vũng Chua, P. Ghềnh Ràng",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/pizza-hut-go-quy-nhon",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1177127,
+      "name": "GÀ RÁN KFC - HOÀN CẦU LÊ DUẨN",
+      "address": "Số 7 Lê Duẩn, P. Lý Thường Kiệt",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-kfc-hoan-cau-le-duan",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 31,
+      "name": "Trà Sữa Bobapop",
+      "address": "145 Lê Lợi",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/tra-sua-bobapop-le-loi",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1178624,
+      "name": "Gà Rán Và Mì Ý - Jollibee - Big C Quy Nhơn",
+      "address": "Tầng 1, Plaza Kim Cúc, P. Ghềnh Ráng",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-va-mi-y-jollibee-big-c-quy-nhon",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 35958,
+      "name": "Gà Rán KFC - Quy Nhơn",
+      "address": "7 Lê Duẩn",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-kfc-le-hong-phong-quy-nhon",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1234019,
+      "name": "Trà Sữa Mixue - 260 Xuân Diệu",
+      "address": "260 Xuân Diệu, P. Trần Phú",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/tra-sua-mixue-260-xuan-dieu",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1318071,
+      "name": "KATINAT - 54 An Dương Vương (Quy Nhơn)",
+      "address": "54 An Dương Vương, P. Nguyễn Văn Cừ",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/katinat-54-an-duong-vuong-quy-nhon",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1022479,
+      "name": "Gà Rán & Burger Lotteria - Quy Nhơn Nguyễn Thái Học",
+      "address": "2A Nguyễn Thái Học, P.Lê Hồng Phong",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-burger-lotteria-quy-nhon-nguyen-thai-hoc",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1177128,
+      "name": "GÀ RÁN KFC - LÊ HỒNG PHONG - QUY NHƠN",
+      "address": "169 Lê Hồng Phong, P. Trần Phú",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-kfc-le-hong-phong-quy-nhon",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1250322,
+      "name": "Chè Liên Đà Nẵng",
+      "address": "100 Nguyễn Tất Thành, P. Lê Hồng Phong",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/che-lien-da-nang",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1181166,
+      "name": "Highlands Coffee - Trà, Cà Phê & Bánh - Nguyễn Trung Tín Quy Nhơn",
+      "address": "Góc Nguyễn Trung Tín & Nguyễn Thị Định, P. Nguyễn Văn Cừ",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/highlands-coffee-tra-ca-phe-banh-nguyen-trung-tin-quy-nhon",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1198628,
+      "name": "Trà Sữa Mixue - Go Kim Cúc Plaza",
+      "address": "Go Kim Cúc Plaza, Khu Đô Thị Xanh Vũng Chua, P.Ghềnh Ráng",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/tra-sua-mixue-go-kim-cuc-plaza",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1222531,
+      "name": "Mì Cay Sasin Quy Nhơn - Lê Hồng Phong",
+      "address": "244 - 246 Lê Hồng Phong, P.Trần Hưng Đạo",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/mi-cay-sasin-quy-nhon-le-hong-phong",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 179,
+      "name": "Mì Cay Sasin Quy Nhơn",
+      "address": "244 - 246 Lê Hồng Phong, P.Trần Hưng Đạo",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/mi-cay-sasin-quy-nhon-le-hong-phong",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1181121,
+      "name": "Highlands Coffee - Trà, Cà Phê & Bánh - 162A Nguyễn Huệ Quy Nhơn",
+      "address": "162A Nguyễn Huệ, P. Trần Phú",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/highlands-coffee-tra-ca-phe-banh-162a-nguyen-hue-quy-nhon",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1195431,
+      "name": "Trà sữa Mixue - 65 Nguyễn Huệ Quy Nhơn",
+      "address": "65 Nguyễn Huệ, P.Trần Phú",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/tra-sua-mixue-65-nguyen-hue-quy-nhon",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 92512,
+      "name": "Lotteria - Kim Cúc Plaza",
+      "address": "Tầng 1 Kim Cúc Plaza, Khu ĐôThị Vũng Chua , P. Ghềnh Ráng",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/lotteria-quy-nhon-go",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 704123,
+      "name": "Trà Sữa Bobapop - Lê Lợi",
+      "address": "145 Lê Lợi",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Tr%C3%A0%20S%E1%BB%AFa%20Bobapop",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1266047,
+      "name": "Bún Riêu, Bánh Canh & Bánh Cuốn - 07 Nguyễn Tất Thành",
+      "address": "07 Nguyễn Tất Thành, P. Trần Phú",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/bun-rieu-banh-canh-banh-cuon-07-nguyen-tat-thanh",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1237379,
+      "name": "Bánh Canh & Bánh Cuốn - Phượng - 423 Nguyễn Thị Minh Khai",
+      "address": "423 Nguyễn Thị Minh Khai, P. Nguyễn Văn Cừ",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-banh-cuon-phuong-423-nguyen-thi-minh-khai",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1000075532,
+      "name": "Mộc Đức Hải Sản & Đồng Quê - Cơm Gà, Lẩu Bò - 533 Đào Tấn",
+      "address": "533 Đào Tấn, P. Nhơn Phú",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/moc-duc-hai-san-dong-que-com-ga-lau-bo-533-dao-tan",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1000093025,
+      "name": "Bánh Căn Cá Ngừ, Bánh Xèo & Bún Cá Ngừ - Cô Phượng - 16 Lê Lợi Nối Dài",
+      "address": "16 Lê Lợi Nối Dài",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-can-ca-ngu-banh-xeo-bun-ca-ngu-co-phuong-16-le-loi-noi-dai",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1179849,
+      "name": "BÁNH XÈO QUY NHƠN - Trần Cao Vân",
+      "address": "66 Trần Cao Vân, P. Lê Lợi",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-quy-nhon-tran-cao-van",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 257738,
+      "name": "Bánh Xèo",
+      "address": "14 Nguyễn Công Trứ",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/257738",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1237971,
+      "name": "Bánh Canh Cua O Huệ - 86 Diên Hồng",
+      "address": "86 Diên Hồng, P. Ngô Mây",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-cua-o-hue-86-dien-hong",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1237508,
+      "name": "Bánh Hỏi, Phở & Nước Ép - 359B Nguyễn Thái Học",
+      "address": "359B Nguyễn Thái Học, P. Nguyễn Văn Cừ",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-hoi-pho-nuoc-ep-359b-nguyen-thai-hoc",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 229821,
+      "name": "Ngọc Loan Restaurant - Cơm Gà",
+      "address": "51 Lê Hồng Phong",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/229821",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1180487,
+      "name": "Chả Cá & Chả Ram Tôm Đất Sáu Dũng Quy Nhơn - Trương Vĩnh Ký",
+      "address": "16-18-20 Trương Vĩnh Ký, P. Nhơn Bình",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/cha-ca-cha-ram-tom-dat-sau-dung-quy-nhon-truong-vinh-ky",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1292114,
+      "name": "Bánh Xèo Giòn A Tốt - Bánh Xèo Hoài Nhơn - 957 Trần Hưng Đạo",
+      "address": "Số 957 Trần Hưng Đạo, P. Đống Đa",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-gion-a-tot-banh-xeo-hoai-nhon-957-tran-hung-dao",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1000104517,
+      "name": "Bánh Xèo HƯƠNG QUÊ - 1522 Hùng Vương",
+      "address": "1522 Hùng Vương",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-huong-que-1522-hung-vuong",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1180246,
+      "name": "Bánh Canh Tôm Hùm - Bánh Canh Gạch",
+      "address": "79 Trần Cao Vân, P. Lê Lợi",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-tom-hum-banh-canh-gach",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1188845,
+      "name": "Nước Ép, Hủ Tiếu & Bánh Canh - Lê Duẩn",
+      "address": "7 Lê Duẩn, P. Lý Thường Kiệt",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/nuoc-ep-hu-tieu-banh-canh-le-duan",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1269438,
+      "name": "Nem Nướng Nha Trang The House - Nguyễn Thái Học",
+      "address": "332/3/2 Nguyễn Thái Học, P. Ngô Mây",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/nem-nuong-nha-trang-the-house-nguyen-thai-hoc",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1181893,
+      "name": "Nem Nướng Hai Hùng",
+      "address": "44 Hai Bà Trưng, P. Lê Lợi",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/nem-nuong-hai-hung",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 689104,
+      "name": "Nem Nướng & Trứng Lộn",
+      "address": "Ngô Mây",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/689104",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 257378,
+      "name": "Nem Nướng - Trần Bình Trọng",
+      "address": "59 Trần Bình Trọng",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/257378",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 694215,
+      "name": "Phương Nghi - Nem & Chả Ram Tôm Đất",
+      "address": "78 Nguyễn Tất Thành",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/694215",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1218574,
+      "name": "Bánh Khoai Mì Nướng Tam Quan & Bánh Xèo Tôm Bình Định",
+      "address": "162 Nguyễn Thái Học, P. Ngô Mây",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-khoai-mi-nuong-tam-quan-banh-xeo-tom-binh-dinh",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1275920,
+      "name": "Bánh Canh, Bánh Bèo & Bánh Xèo - Cô Tuyết",
+      "address": "429 Hoàng Văn Thụ, P. Quang Trung",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-banh-beo-banh-xeo-co-tuyet",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1180636,
+      "name": "Bánh Canh Tôm 111",
+      "address": "111 Trần Cao Vân",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-tom-111",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1190155,
+      "name": "Bánh Canh Cua Tư Bốn & Nha Đam - 21 Duy Tân",
+      "address": "21 Duy Tân, P. Trần Hưng Đạo",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-cua-tu-bon-nha-dam-21-duy-tan",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1285129,
+      "name": "Ăn Vặt NiNa - Chả Ram & Cá Viên Chiên - 32 Trần Văn Kỷ",
+      "address": "32 Trần Văn Kỷ, P. Quang Trung",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/an-vat-nina-cha-ram-ca-vien-chien-32-tran-van-ky",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 267270,
+      "name": "Chả Ram Tôm Đất",
+      "address": "393A Nguyễn Thái Học",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/267270",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 870243,
+      "name": "Bánh Xèo - Ngọc Hân Công Chúa",
+      "address": "Vỉa Hè 12 Ngọc Hân Công Chúa",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/870243",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1260864,
+      "name": "Bún Cá Toàn Hà - Nguyễn Thị Định",
+      "address": "Lô 41, 42 Nguyễn Thị Định, P. Nguyễn Văn Cừ",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/bun-ca-toan-ha-nguyen-thi-dinh",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1262359,
+      "name": "O Hằng - Phở Sườn Bò & Cơm Gà Xối Mỡ - 7 Hoàng Văn Thụ",
+      "address": "7 Hoàng Văn Thụ, P. Quang Trung",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/o-hang-pho-suon-bo-com-ga-xoi-mo-7-hoang-van-thu",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1195945,
+      "name": "Bánh Xèo Cô Trang",
+      "address": "28/6 Trần Bình Trọng",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-co-trang",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 701943,
+      "name": "Bánh Xèo & Bánh Căn",
+      "address": "46 Nguyễn Công Trứ",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/701943",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1180485,
+      "name": "Chả Cá & Chả Ram Tôm Đất - Sáu Dũng Quy Nhơn",
+      "address": "97-99-101-103-107 Trương Vĩnh Ký, P. Nhơn Bình",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/cha-ca-cha-ram-tom-dat-sau-dung-quy-nhon",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1184224,
+      "name": "Dứa - Cơm Gà Pineapple & Chicken Rice",
+      "address": "05b Tản Đà, P. Quang Trung",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/dua-com-ga-pineapple-chicken-rice",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1307679,
+      "name": "Bánh Xèo Cô Sửu - 152 Đào Tấn",
+      "address": "152 Đào Tấn, P. Nhơn Bình",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-co-suu-152-dao-tan",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1185983,
+      "name": "Bánh Xèo Vỏ, Bánh Bèo, Bánh Tai Vạc - 579B Nguyễn Thái Học",
+      "address": "579B Nguyễn Thái Học, P. Nguyễn Văn Cừ",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-vo-banh-beo-banh-tai-vac-579b-nguyen-thai-hoc",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1240943,
+      "name": "Bánh Canh Cá Lóc Thủy Dương - 260 Diên Hồng",
+      "address": "260 Diên Hồng, P. Ngô Mây",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-ca-loc-thuy-duong-260-dien-hong",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 267263,
+      "name": "Nana - Chả Ram",
+      "address": "33 Tô Hiến Thành",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/267263",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 267795,
+      "name": "Chả Ram Tôm Đất - Hoàng Quốc Việt",
+      "address": "67 Hoàng Quốc Việt",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/267795",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1021694,
+      "name": "Bánh Canh Cua & Cuốn Chả Cá - Nguyễn Thị Định",
+      "address": "Đối Diện 62 Nguyễn Thị Định",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/1021694",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 44074,
+      "name": "Bánh Canh Cây Xoài",
+      "address": "368 Bạch Đằng, P. Thị Nại",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-canh-cay-xoai",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 294427,
+      "name": "Bánh Xèo - Bánh Khọt",
+      "address": "19 Hàn Thuyên, P. Hải Cảng",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/294427",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 682795,
+      "name": "Bánh Bèo & Bánh Xèo",
+      "address": "52 Hàn Mạc Tử, P. Ghềnh Ráng",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/682795",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1318017,
+      "name": "Quán Cô Phượng - Bánh Xèo & Nước Giải Khát",
+      "address": "31 Phan Bội Châu, P. Trần Hưng Đạo",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/quan-co-phuong-banh-xeo-nuoc-giai-khat",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1184859,
+      "name": "Cô Diễm - Nem Nướng & Bánh Canh Hẹ - Trần Văn Ơn",
+      "address": "20/8 Trần Văn Ơn, P. Nguyễn Văn Cừ",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/co-diem-nem-nuong-banh-canh-he-tran-van-on",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1240760,
+      "name": "Cơm Gà 71 - Cơm Lá É, Cơm Sườn & Cơm Gà Nướng - 71 Trần Phú",
+      "address": "71 Trần Phú, P. Trần Phú",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/com-ga-71-com-la-e-com-suon-com-ga-nuong-71-tran-phu",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1242429,
+      "name": "Đặc Sản Chả Ram Tôm Đất - 85/8 Hoàng Văn Thụ",
+      "address": "85/8 Hoàng Văn Thụ, Khu Vực 2, P. Quang Trung",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/dac-san-cha-ram-tom-dat-85-8-hoang-van-thu",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 257323,
+      "name": "Bún Cá Diên Hồng",
+      "address": "120 Diên Hồng",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/257323",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 127059,
+      "name": "Bánh Canh Chả Cá & Sinh Tố Lề Đường - Phan Bội Châu",
+      "address": "49 Phan Bội Châu",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/127059",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 16832,
+      "name": "Bánh Xèo",
+      "address": "546 Nguyễn Thái Học, P. Quang Trung",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/16832",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1278259,
+      "name": "Quán Phở & Cơm Gà - ỐC VIỆT CHILL",
+      "address": "Số 08 Trần Đăng Phong, P. Nhơn Bình",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/quan-pho-com-ga-oc-viet-chill",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 267857,
+      "name": "Nem Nướng - Chả Nướng",
+      "address": "07 Hải Thượng Lãn Ông, P. Trần Phú",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/267857",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 46538,
+      "name": "Lan - Bún Cá, Bún Riêu",
+      "address": "181 Nguyễn Huệ, P. Trần Phú",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/46538",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1178098,
+      "name": "Bánh Xèo Chảo Ngọc Liên - 63/13 Thanh Niên",
+      "address": "63/13 Thanh Niên",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-chao-ngoc-lien-63-13-thanh-nien",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1286927,
+      "name": "Cô Chín - Bún Thịt Nướng, Bánh Canh & Bánh Cuốn Tây Sơn",
+      "address": "63/15 Thanh Niên, P. Quang Trung",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/co-chin-bun-thit-nuong-banh-canh-banh-cuon-tay-son",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 697268,
+      "name": "Bánh Xèo Tôm Thịt",
+      "address": "Ngã 4 Nguyễn Huệ - Ngọc Hân Công Chúa, P. Trần Phú",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/697268",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 706582,
+      "name": "Ding Tea - Trà Sữa Đài Loan",
+      "address": "Trần Quý Cáp, An Phú Thịnh Plaza",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=Ding%20Tea",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 697390,
+      "name": "Nem Nướng Tí Ti",
+      "address": "1D Tăng Bạt Hổ, P. Lê Lợi",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/697390",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 698258,
+      "name": "Chả Ram Thịt - Shop Online",
+      "address": "Hai Bà Trưng",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/698258",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 633454,
+      "name": "Bánh Xèo Cô Cờ",
+      "address": "1029/3 Trần Hưng Đạo",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/633454",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1233462,
+      "name": "Cơm Gà Sài Gòn - TOÀN KÝ",
+      "address": "57 Trần Phú, P. Lý Thường Kiệt",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/com-ga-sai-gon-toan-ky",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 1306604,
+      "name": "Bánh Xèo Vỏ Cô Liễu",
+      "address": "Số 01, Huỳnh Tấn Phát",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-vo-co-lieu",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 40,
+      "name": "Nem Chả Lợi - Nem Nướng Quy Nhơn",
+      "address": "113 Tăng Bạt Hổ",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/nem-cha-loi-nem-nuong-quy-nhon",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 7,
+      "name": "Bánh Hỏi Cháo Lòng Hồng Thanh",
+      "address": "22 Phan Bội Châu, P. Lê Lợi",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-hoi-chao-long-hong-thanh",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 187321,
+      "name": "Ăn Vặt Bà Bé - Nem Nướng & Mực Rim",
+      "address": "Mai Xuân Thưởng",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/187321",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 70,
+      "name": "Bánh Xèo Cô Sửu",
+      "address": "152 Đào Tấn, P. Nhơn Bình",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-co-suu-152-dao-tan",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 79,
+      "name": "Bánh Xèo - Duy Tân",
+      "address": "2 Duy Tân",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-duy-tan",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 107,
+      "name": "BBQ Garden",
+      "address": "290 Xuân Diệu",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/bbq-garden",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 265,
+      "name": "Quán Nẫu - Bánh Hỏi & Cháo Lòng",
+      "address": "70 Lê Hồng Phong",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/quan-nau-banh-hoi-chao-long",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 17557,
+      "name": "Bánh Xèo Mỹ Cang",
+      "address": "144 Đống Đa, P. Thị Nại",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/17557",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 17546,
+      "name": "Bánh Xèo Thái Hòa",
+      "address": "10 Nguyễn Thượng Hiền, P. Lý Thường Kiệt",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/17546",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 22,
+      "name": "Bánh Xèo Tôm Nhảy - Phước Sơn",
+      "address": "122 Đống Đa, P. Thị Nại",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-tom-nhay-phuoc-son",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 71,
+      "name": "Bánh Xèo Tôm Nhảy Anh Tú",
+      "address": "105 Đống Đa, P. Thị Nại",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-tom-nhay-anh-tu",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 68,
+      "name": "Bánh Xèo Thái Hoà - Trần Đăng Phong",
+      "address": "8 Trần Đăng Phong, P. Nguyễn Văn Cừ",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-thai-hoa-tran-dang-phong",
+      "affiliateUrl": ""
+    },
+    {
+      "id": 77,
+      "name": "Bánh Xèo Chảo",
+      "address": "164 Lê Lợi",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/banh-xeo-chao",
+      "affiliateUrl": ""
+    }
+  ]
+}

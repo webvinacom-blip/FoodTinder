@@ -1,0 +1,37 @@
+{
+  "_description": "FoodFinder - Shopee Affiliate Links Configuration (Thủ công / Không cần Open API)",
+  "_default_sub_ids": {
+    "sub_id1": "foodfinder_web",
+    "sub_id2": "placement",
+    "sub_id3": "mood_id",
+    "sub_id4": "store_id"
+  },
+  "total_active_links": 4,
+  "updated_at": "2026-11-29T14:02:18.072552",
+  "stores": {
+    "1236019": {
+      "name": "KATINAT Saigon Kafe - Nguyễn Lạc",
+      "affiliateUrl": "https://s.shopee.vn/katinat_quynhon",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/katinat-nguyen-lac-quy-nhon",
+      "updatedAt": "2026-11-29"
+    },
+    "1292337": {
+      "name": "Highlands Coffee - Z Beach Quy Nhơn",
+      "affiliateUrl": "https://s.shopee.vn/highlands_zbeach",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/highlands-coffee-z-beach-quy-nhon",
+      "updatedAt": "2026-11-29"
+    },
+    "1177055": {
+      "name": "Phúc Long - Trà & Cà Phê - Nguyễn Thiếp",
+      "affiliateUrl": "https://s.shopee.vn/phuclong_quynhon",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/phuc-long-nguyen-thiep",
+      "updatedAt": "2026-11-29"
+    },
+    "1178627": {
+      "name": "Jollibee - Gà Rán & Mì Ý - Quy Nhơn",
+      "affiliateUrl": "https://s.shopee.vn/jollibee_quynhon",
+      "originalUrl": "https://shopeefood.vn/binh-dinh/ga-ran-va-mi-y-jollibee-ec-quy-nhon-2",
+      "updatedAt": "2026-11-29"
+    }
+  }
+}
