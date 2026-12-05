@@ -1317,7 +1317,7 @@
 </div>
 
 <!-- ══════════════════════════════════════════
-     AUTH MODAL: ĐĂNG NHẬP BẰNG SOCIAL (GOOGLE, FACEBOOK, APPLE) & SINH TRẮC HỌC (FACE ID / VÂN TAY)
+     AUTH MODAL: ĐĂNG NHẬP BẰNG SOCIAL (GOOGLE, FACEBOOK, APPLE)
 ══════════════════════════════════════════ -->
 <div id="auth-modal" class="modal-backdrop hidden" style="align-items:center;" onclick="if(event.target === this) window.authManager.closeLoginModal()">
   <div class="modal-sheet bg-white rounded-3xl p-0 shadow-2xl border border-stone-200 w-full max-w-md mx-3 sm:mx-4 overflow-hidden flex flex-col">
@@ -1342,10 +1342,6 @@
 
     <!-- Modal Content -->
     <div class="p-5 overflow-y-auto max-h-[75vh] space-y-4">
-      
-      <!-- PHẦN ĐĂNG NHẬP NHANH BẰNG KHUÔN MẶT / DẤU VÂN TAY (DÀNH CHO LẦN THỨ 2 TRỞ ĐI) -->
-      <div id="auth-biometric-section"></div>
-
       <!-- ĐĂNG NHẬP BẰNG TÀI KHOẢN MẠNG XÃ HỘI (GOOGLE, FACEBOOK, APPLE) -->
       <div class="space-y-3">
         <div class="text-center mb-1">
@@ -1353,9 +1349,16 @@
           <p class="text-[11px] text-stone-400 mt-0.5">Liên kết trực tiếp đến trang đăng nhập tương ứng</p>
         </div>
 
+        <!-- Inline Error Alert Banner (hidden by default) -->
+        <div id="auth-error-banner" class="hidden p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2" role="alert">
+          <span class="shrink-0 text-sm leading-tight">⚠️</span>
+          <p id="auth-error-text" class="flex-1 text-[11.5px] font-semibold leading-snug"></p>
+          <button type="button" onclick="window.authManager && window.authManager.clearAuthError()" class="shrink-0 text-rose-400 hover:text-rose-600 font-bold text-xs leading-none cursor-pointer" title="Đóng thông báo">✕</button>
+        </div>
+
         <!-- 1. Google Button -->
-        <button type="button" onclick="window.authManager.loginWithSocial('google')"
-          class="w-full py-3 px-4 rounded-2xl border-2 border-stone-200 hover:border-rose-400 bg-white hover:bg-stone-50 active:scale-[0.98] transition shadow-xs flex items-center justify-between group cursor-pointer">
+        <button id="btn-login-google" type="button" onclick="window.authManager.loginWithSocial('google')"
+          class="w-full py-3 px-4 rounded-2xl border-2 border-stone-200 hover:border-rose-400 bg-white hover:bg-stone-50 active:scale-[0.98] transition shadow-xs flex items-center justify-between group cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
           <div class="flex items-center gap-3">
             <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
@@ -1368,12 +1371,12 @@
               <div class="text-[10px] text-stone-400">Đăng nhập tài khoản Google của bạn</div>
             </div>
           </div>
-          <span class="text-stone-400 group-hover:text-rose-500 font-bold text-sm transition">➔</span>
+          <span data-auth-arrow class="text-stone-400 group-hover:text-rose-500 font-bold text-sm transition">➔</span>
         </button>
 
         <!-- 2. Facebook Button -->
-        <button type="button" onclick="window.authManager.loginWithSocial('facebook')"
-          class="w-full py-3 px-4 rounded-2xl bg-[#1877F2] hover:bg-[#166fe5] active:scale-[0.98] text-white transition shadow-sm flex items-center justify-between group cursor-pointer">
+        <button id="btn-login-facebook" type="button" onclick="window.authManager.loginWithSocial('facebook')"
+          class="w-full py-3 px-4 rounded-2xl bg-[#1877F2] hover:bg-[#166fe5] active:scale-[0.98] text-white transition shadow-sm flex items-center justify-between group cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
           <div class="flex items-center gap-3">
             <svg class="w-5 h-5 fill-current shrink-0 text-white" viewBox="0 0 24 24">
               <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
@@ -1383,12 +1386,12 @@
               <div class="text-[10px] text-blue-100">Đăng nhập tài khoản Facebook</div>
             </div>
           </div>
-          <span class="text-blue-200 group-hover:text-white font-bold text-sm transition">➔</span>
+          <span data-auth-arrow class="text-blue-200 group-hover:text-white font-bold text-sm transition">➔</span>
         </button>
 
         <!-- 3. Apple Button -->
-        <button type="button" onclick="window.authManager.loginWithSocial('apple')"
-          class="w-full py-3 px-4 rounded-2xl bg-black hover:bg-stone-900 active:scale-[0.98] text-white transition shadow-sm flex items-center justify-between group cursor-pointer">
+        <button id="btn-login-apple" type="button" onclick="window.authManager.loginWithSocial('apple')"
+          class="w-full py-3 px-4 rounded-2xl bg-black hover:bg-stone-900 active:scale-[0.98] text-white transition shadow-sm flex items-center justify-between group cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
           <div class="flex items-center gap-3">
             <svg class="w-5 h-5 fill-current shrink-0 text-white" viewBox="0 0 24 24">
               <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.61-.75 1.04-1.8 1.01-2.87-.96.04-2.11.64-2.77 1.41-.57.65-1.07 1.73-.93 2.76 1.07.08 2.11-.57 2.69-1.3z"/>
@@ -1398,16 +1401,8 @@
               <div class="text-[10px] text-stone-300">Đăng nhập bằng Apple ID</div>
             </div>
           </div>
-          <span class="text-stone-300 group-hover:text-white font-bold text-sm transition">➔</span>
+          <span data-auth-arrow class="text-stone-300 group-hover:text-white font-bold text-sm transition">➔</span>
         </button>
-
-        <!-- Lợi ích bảo mật sinh trắc học -->
-        <div class="p-3 bg-stone-50 border border-stone-200/90 rounded-2xl flex items-start gap-2.5 text-xs text-stone-600 mt-3">
-          <span class="text-lg shrink-0">🛡️</span>
-          <p class="text-[11px] leading-relaxed text-stone-500">
-            <strong>Bảo mật sinh trắc học:</strong> Đăng nhập một lần duy nhất qua tài khoản mạng xã hội để kích hoạt tính năng <strong>Quét khuôn mặt (Face ID) hoặc Dấu vân tay</strong> cho các lần đăng nhập sau tức thì!
-          </p>
-        </div>
       </div>
 
     </div>
@@ -1460,53 +1455,6 @@
 </div>
 
 <!-- ══════════════════════════════════════════
-     BIOMETRIC SCAN PROMPT MODAL (QUÉT KHUÔN MẶT / DẤU VÂN TAY)
-══════════════════════════════════════════ -->
-<div id="biometric-scan-modal" class="modal-backdrop hidden" style="align-items:center; z-index:250;" onclick="if(event.target === this) window.authManager.closeBiometricScanModal()">
-  <div class="bg-white rounded-3xl p-6 shadow-2xl border border-stone-200 w-full max-w-xs mx-4 text-center space-y-4 animate-scaleIn">
-    <!-- Visual Scanner Icon with Pulse Animation -->
-    <div class="relative w-20 h-20 mx-auto flex items-center justify-center">
-      <div id="biometric-scan-pulse" class="absolute inset-0 rounded-full bg-rose-500/20 animate-ping"></div>
-      <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-rose-500 via-orange-500 to-amber-500 text-white flex items-center justify-center shadow-lg shadow-rose-200 z-10 relative">
-        <svg class="w-8 h-8 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M7 3H5a2 2 0 0 0-2 2v2"></path>
-          <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
-          <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
-          <path d="M3 17v2a2 2 0 0 0 2 2h2"></path>
-          <path d="M9 10h.01"></path>
-          <path d="M15 10h.01"></path>
-          <path d="M9.5 15a3.5 3.5 0 0 0 5 0"></path>
-        </svg>
-      </div>
-      <div id="biometric-scan-success" class="absolute -top-1 -right-1 w-7 h-7 rounded-full bg-emerald-500 text-white font-black text-sm flex items-center justify-center z-20 shadow-md hidden">
-        ✓
-      </div>
-    </div>
-
-    <div>
-      <h4 class="font-extrabold text-stone-900 text-base">Xác Thực Sinh Trắc Học</h4>
-      <p id="biometric-scan-status" class="text-xs text-stone-500 mt-1">Đang nhận diện Khuôn mặt hoặc Dấu vân tay...</p>
-    </div>
-
-    <!-- Account Details -->
-    <div class="p-2.5 rounded-xl bg-stone-50 border border-stone-200 text-left">
-      <div class="flex items-center justify-between text-xs">
-        <span class="text-stone-500">Tài khoản:</span>
-        <strong id="biometric-account-name" class="text-stone-900 font-bold"></strong>
-      </div>
-      <div class="flex items-center justify-between text-xs mt-1">
-        <span class="text-stone-500">Liên kết:</span>
-        <span id="biometric-account-email" class="font-mono text-stone-700 truncate max-w-[150px]"></span>
-      </div>
-    </div>
-
-    <button onclick="window.authManager.closeBiometricScanModal()" class="w-full py-2 bg-stone-100 hover:bg-stone-200 text-stone-600 rounded-xl text-xs font-bold transition cursor-pointer">
-      Hủy bỏ
-    </button>
-  </div>
-</div>
-
-<!-- ══════════════════════════════════════════
      USER PROFILE MODAL: HỒ SƠ TÀI KHOẢN
 ══════════════════════════════════════════ -->
 <div id="user-profile-modal" class="modal-backdrop hidden" style="align-items:center;">
@@ -1551,15 +1499,6 @@
       </div>
 
       <div class="space-y-1.5 pt-1">
-        <!-- Toggle Sinh trắc học (Face ID / Vân tay) -->
-        <button onclick="window.authManager.toggleBiometrics()" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 hover:bg-amber-100 border border-amber-200 text-stone-800 text-xs font-bold transition flex items-center justify-between cursor-pointer">
-          <span class="flex items-center gap-2">
-            <span>👆</span>
-            <span>Đăng nhập Khuôn mặt / Vân tay</span>
-          </span>
-          <span id="profile-biometric-toggle-text" class="text-[10.5px] font-black text-emerald-600 bg-emerald-100 px-2 py-0.5 rounded-md">Đã bật</span>
-        </button>
-
         <!-- Khảo sát khẩu vị & Gu ẩm thực -->
         <button onclick="window.authManager.closeProfileModal(); window.authManager.openTasteOnboardingModal()" class="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-orange-50 to-amber-50 hover:bg-orange-100 border border-orange-200 text-stone-800 text-xs font-bold transition flex items-center justify-between cursor-pointer">
           <span class="flex items-center gap-2">
@@ -1872,18 +1811,18 @@
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics-compat.js"></script>
 
-<script src="js/crawler.js?v=3.8.3"></script>
-<script src="js/data.js?v=3.8.3"></script>
+<script src="js/crawler.js?v=3.8.6"></script>
+<script src="js/data.js?v=3.8.6"></script>
 <script src="js/audio.js?v=3.8.3"></script>
 <script src="js/taste.js?v=3.8.3"></script>
 <script src="js/swipe.js?v=3.8.3"></script>
 <script src="js/map.js?v=3.8.3"></script>
 <script src="js/reels.js?v=3.8.3"></script>
 <script src="js/chat.js?v=3.8.3"></script>
-<script src="js/auth.js?v=3.8.3"></script>
+<script src="js/auth.js?v=3.8.6"></script>
 <script src="js/data-loader.js?v=3.8.3"></script>
 <script src="js/grocery.js?v=3.8.5"></script>
-<script src="js/app.js?v=3.8.3"></script>
+<script src="js/app.js?v=3.8.6"></script>
 
 <script>
 // ── Tab switcher for web-app layout ──

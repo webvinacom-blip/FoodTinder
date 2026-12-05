@@ -924,7 +924,7 @@ function prepareFoodForFastIndex(food) {
       ? cleanRestaurantNameForMaps(food.restaurant || food.name || '')
       : (food.restaurant || food.name || '');
 
-    const searchFallback = `https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-phuc-vu-giao-hang-tai-quy-nhon?q=${encodeURIComponent(cleanName)}`;
+    const searchFallback = `https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=${encodeURIComponent(cleanName)}`;
 
     if (!food.deliveryUrl || !food.deliveryUrl.startsWith('http')) {
       food.deliveryUrl = searchFallback;
@@ -5692,6 +5692,7 @@ class FoodApp {
     const promoCode = food.deliveryPromoCode || "SHOPEE25K";
     const isMobileClient = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
     const shortAffiliateLink = (window.SHOPEE_AFFILIATE_MAP && window.SHOPEE_AFFILIATE_MAP[String(food.id)]) || food.affiliateUrl || '';
+    const isSearchFallback = Boolean(food.isShopeeSearchFallback || (deliveryUrl && deliveryUrl.includes('danh-sach-dia-diem-giao-tan-noi')));
 
     content.innerHTML = `
       <div class="relative bg-white max-h-[85vh] flex flex-col">
@@ -5777,10 +5778,10 @@ class FoodApp {
         <!-- Sticky Bottom Action Footer -->
         <div class="p-4 bg-white border-t border-stone-100 shrink-0">
           ${status.isOpen ? `
-          <button onclick="window.app.redirectToShopeeFood('${deliveryUrl}', '${food.name.replace(/'/g, "\\'")}', '${food.restaurant.replace(/'/g, "\\'")}')" 
+          <button onclick="window.app.redirectToShopeeFood('${deliveryUrl.replace(/'/g, "%27")}', '${food.name.replace(/'/g, "\\'")}', '${food.restaurant.replace(/'/g, "\\'")}')" 
             class="w-full py-3.5 bg-gradient-to-r from-[#EE4D2D] to-orange-500 hover:from-[#D73211] hover:to-orange-600 text-white rounded-2xl font-black text-sm shadow-xl shadow-orange-300 flex items-center justify-center gap-2 transition active:scale-98 cursor-pointer">
             ${window.getShopeeIcon ? window.getShopeeIcon(24, 'shrink-0') : ''}
-            <span>${isMobileClient ? 'MỞ TRÊN APP SHOPEE ĐẶT HÀNG' : 'MỞ QUÁN TRÊN SHOPEEFOOD ĐẶT HÀNG'}</span>
+            <span>${isMobileClient ? 'MỞ TRÊN APP SHOPEE ĐẶT HÀNG' : (isSearchFallback ? 'TÌM QUÁN TRÊN SHOPEEFOOD ĐẶT HÀNG' : 'MỞ QUÁN TRÊN SHOPEEFOOD ĐẶT HÀNG')}</span>
             <span>↗</span>
           </button>
           ${(!isMobileClient && shortAffiliateLink) ? `
@@ -5833,9 +5834,10 @@ class FoodApp {
       targetUrl = targetUrl.replace('highlands-coffee-z-beach-quy-nhon', 'highlands-coffee-tra-ca-phe-banh-z-beach-quy-nhon');
     }
 
-    // 3. Đảm bảo không mở trang lỗi 404 danh-sach-dia-diem
-    if (!targetUrl || targetUrl.includes('danh-sach-dia-diem')) {
-      targetUrl = 'https://shopeefood.vn/binh-dinh';
+    // 3. Chỉ chuyển hướng lại nếu rỗng hoặc dính đường dẫn tìm kiếm cũ đã chết (404)
+    if (!targetUrl || targetUrl.includes('danh-sach-dia-diem-phuc-vu-giao-hang')) {
+      const q = encodeURIComponent(restaurant || dishName || '');
+      targetUrl = q ? `https://shopeefood.vn/binh-dinh/danh-sach-dia-diem-giao-tan-noi?q=${q}` : 'https://shopeefood.vn/binh-dinh';
     }
     window.open(targetUrl, '_blank');
   }

@@ -24,6 +24,10 @@ class AuthManager {
     this.currentUser = this.loadSession();
     this.savedAccounts = this.loadSavedAccounts();
     this.pendingSocialProvider = null;
+    this.pendingRedirectKey = 'foodfinder_pending_oauth_provider';
+    this.isAuthenticating = false;
+    this._isLoggingOut = false;
+    this._redirectCheckPromise = null;
 
     this.defaultAvatars = [
       'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&h=200&q=80',
@@ -855,6 +859,7 @@ class AuthManager {
       this.currentUser.tastePreferences = prefs;
       this.currentUser.hasCompletedTasteOnboarding = true;
       this.saveSession(this.currentUser);
+      this.syncUserToFirestore(this.currentUser);
     }
 
     // Cập nhật taste engine và app filters
@@ -1005,12 +1010,106 @@ class AuthManager {
   }
 
   init() {
-    this.checkRedirectResult();
+    this._redirectCheckPromise = this.checkRedirectResult();
+    this.bindAuthStateListener();
+    // Khôi phục trạng thái nút đăng nhập nếu người dùng bấm Back trên Mobile (bfcache)
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pageshow', () => {
+        this.isAuthenticating = false;
+        this.setSocialButtonLoading(null, false);
+      });
+    }
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', () => this.syncUI());
     } else {
       this.syncUI();
     }
+  }
+
+  // Nhận diện thiết bị Mobile (< 768px hoặc mobile user-agent) để ưu tiên signInWithRedirect
+  isMobileDevice() {
+    if (typeof window === 'undefined') return false;
+    const isNarrowScreen = window.innerWidth < 768;
+    const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+    const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+    return isNarrowScreen || isMobileUA;
+  }
+
+  // Chuẩn hóa thông tin nhà cung cấp OAuth (google.com / facebook.com / apple.com)
+  normalizeProviderInfo(providerOrId) {
+    const raw = String(providerOrId || 'google').toLowerCase();
+    if (raw.includes('facebook')) {
+      return {
+        key: 'facebook',
+        providerId: 'facebook.com',
+        label: 'Facebook',
+        badge: '🔵 Facebook',
+        defaultAvatar: this.defaultAvatars[1]
+      };
+    }
+    if (raw.includes('apple')) {
+      return {
+        key: 'apple',
+        providerId: 'apple.com',
+        label: 'Apple',
+        badge: '⚫ Apple ID',
+        defaultAvatar: this.defaultAvatars[2]
+      };
+    }
+    return {
+      key: 'google',
+      providerId: 'google.com',
+      label: 'Google',
+      badge: '🔴 Google',
+      defaultAvatar: this.defaultAvatars[0]
+    };
+  }
+
+  // Tạo Firebase OAuth Provider chuẩn cho từng nền tảng
+  createOAuthProvider(providerKey, isMobile = false) {
+    if (typeof firebase === 'undefined' || !firebase.auth) return null;
+    if (providerKey === 'google') {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.addScope('profile');
+      provider.addScope('email');
+      provider.setCustomParameters({ prompt: 'select_account' });
+      return provider;
+    }
+    if (providerKey === 'facebook') {
+      const provider = new firebase.auth.FacebookAuthProvider();
+      provider.addScope('email');
+      provider.addScope('public_profile');
+      provider.setCustomParameters({ display: isMobile ? 'touch' : 'popup' });
+      return provider;
+    }
+    if (providerKey === 'apple') {
+      const provider = new firebase.auth.OAuthProvider('apple.com');
+      provider.addScope('email');
+      provider.addScope('name');
+      return provider;
+    }
+    return null;
+  }
+
+  // Trích xuất chuẩn thông tin người dùng từ Firebase User
+  extractFirebaseUser(fbUser, explicitProviderId) {
+    const detectedProviderId = explicitProviderId
+      || (Array.isArray(fbUser.providerData) && fbUser.providerData[0] && fbUser.providerData[0].providerId)
+      || 'google.com';
+    const info = this.normalizeProviderInfo(detectedProviderId);
+    const displayName = fbUser.displayName || (fbUser.email ? fbUser.email.split('@')[0] : `Thực Khách ${info.label}`);
+    const photoURL = fbUser.photoURL || info.defaultAvatar || this.defaultAvatars[0];
+    return {
+      uid: fbUser.uid,
+      id: fbUser.uid,
+      displayName: displayName,
+      name: displayName,
+      email: fbUser.email || '',
+      photoURL: photoURL,
+      avatar: photoURL,
+      providerId: info.providerId,
+      authProvider: info.key
+    };
   }
 
   loadSession() {
@@ -1048,16 +1147,25 @@ class AuthManager {
   }
 
   saveRegisteredAccount(user) {
-    if (!user || (!user.id && !user.email)) return;
+    if (!user || (!user.uid && !user.id && !user.email)) return;
     try {
       let accounts = this.loadSavedAccounts();
-      const existingIdx = accounts.findIndex(a => (user.id && a.id === user.id) || (user.email && a.email === user.email));
+      const userId = user.uid || user.id;
+      const existingIdx = accounts.findIndex(a =>
+        (userId && (a.uid === userId || a.id === userId)) ||
+        (user.email && a.email && a.email === user.email)
+      );
+      const info = this.normalizeProviderInfo(user.providerId || user.authProvider);
       const accountData = {
-        id: user.id || 'usr_' + Date.now(),
-        name: user.name || 'Người dùng',
+        uid: user.uid || userId || ('usr_' + Date.now()),
+        id: userId || ('usr_' + Date.now()),
+        displayName: user.displayName || user.name || 'Người dùng',
+        name: user.name || user.displayName || 'Người dùng',
         email: user.email || '',
-        avatar: user.avatar || this.defaultAvatars[0],
-        authProvider: user.authProvider || 'google',
+        photoURL: user.photoURL || user.avatar || this.defaultAvatars[0],
+        avatar: user.avatar || user.photoURL || this.defaultAvatars[0],
+        providerId: user.providerId || info.providerId,
+        authProvider: user.authProvider || info.key,
         titleId: user.titleId || null,
         biometricEnabled: user.biometricEnabled !== false, // Tự động bật sinh trắc học cho lần đăng nhập thứ 2 trở đi
         hasCompletedTasteOnboarding: Boolean(user.hasCompletedTasteOnboarding),
@@ -1081,7 +1189,7 @@ class AuthManager {
   }
 
   isLoggedIn() {
-    return Boolean(this.currentUser && (this.currentUser.id || this.currentUser.email || this.currentUser.name));
+    return Boolean(this.currentUser && (this.currentUser.uid || this.currentUser.id || this.currentUser.email || this.currentUser.name));
   }
 
   getUser() {
@@ -1110,34 +1218,264 @@ class AuthManager {
     return null;
   }
 
-  // Lắng nghe kết quả nếu đăng nhập bằng Redirect trên trình duyệt
-  checkRedirectResult() {
+  // Khởi tạo và lấy Firestore SDK an toàn để đồng bộ hồ sơ người dùng
+  ensureFirestore() {
+    if (typeof firebase === 'undefined') return null;
     try {
-      const auth = this.ensureFirebaseAuth();
-      if (auth && typeof auth.getRedirectResult === 'function') {
-        auth.getRedirectResult().then(res => {
-          if (res && res.user) {
-            const u = res.user;
-            const providerId = res.credential ? res.credential.providerId : 'google.com';
-            let providerName = 'google';
-            if (providerId.includes('facebook')) providerName = 'facebook';
-            else if (providerId.includes('apple')) providerName = 'apple';
-
-            this.handleSocialLoginSuccess({
-              id: u.uid,
-              name: u.displayName || `${this.capitalize(providerName)} User`,
-              email: u.email || `${u.uid}@${providerName}.com`,
-              avatar: u.photoURL || this.defaultAvatars[0],
-              authProvider: providerName
-            });
-          }
-        }).catch(err => {
-          console.warn('[Social Auth] getRedirectResult check:', err);
-        });
+      const cfg = (typeof window !== 'undefined' && window.FIREBASE_CONFIG) ? window.FIREBASE_CONFIG : DEFAULT_FIREBASE_CONFIG;
+      if (firebase.apps && firebase.apps.length === 0 && cfg && cfg.apiKey) {
+        firebase.initializeApp(cfg);
+      }
+      if (firebase.apps && firebase.apps.length > 0 && typeof firebase.firestore === 'function') {
+        return firebase.firestore();
       }
     } catch (e) {
-      console.warn('[Social Auth] checkRedirectResult error:', e);
+      console.warn('[Social Auth] ensureFirestore error:', e);
     }
+    return null;
+  }
+
+  // Đồng bộ thông tin người dùng (uid, displayName, email, photoURL, providerId) vào Firestore
+  async syncUserToFirestore(userObj) {
+    if (!userObj || !userObj.uid) return null;
+    const db = this.ensureFirestore();
+    if (!db) return null;
+
+    try {
+      const userRef = db.collection('users').doc(userObj.uid);
+      const serverTs = (firebase.firestore && firebase.firestore.FieldValue && typeof firebase.firestore.FieldValue.serverTimestamp === 'function')
+        ? firebase.firestore.FieldValue.serverTimestamp()
+        : new Date().toISOString();
+
+      const payload = {
+        uid: userObj.uid,
+        id: userObj.id || userObj.uid,
+        displayName: userObj.displayName || userObj.name || 'Thực Khách',
+        name: userObj.name || userObj.displayName || 'Thực Khách',
+        email: userObj.email || '',
+        photoURL: userObj.photoURL || userObj.avatar || '',
+        avatar: userObj.avatar || userObj.photoURL || '',
+        providerId: userObj.providerId || this.normalizeProviderInfo(userObj.authProvider).providerId,
+        authProvider: userObj.authProvider || this.normalizeProviderInfo(userObj.providerId).key,
+        lastLoginAt: serverTs,
+        updatedAt: serverTs
+      };
+
+      if (userObj.titleId) payload.titleId = userObj.titleId;
+      if (userObj.tastePreferences) payload.tastePreferences = userObj.tastePreferences;
+      if (typeof userObj.hasCompletedTasteOnboarding === 'boolean') {
+        payload.hasCompletedTasteOnboarding = userObj.hasCompletedTasteOnboarding;
+      }
+
+      await userRef.set(payload, { merge: true });
+
+      // Đọc lại hồ sơ từ Firestore để đồng bộ khẩu vị/danh hiệu nếu đăng nhập từ thiết bị khác
+      const snap = await userRef.get();
+      if (snap && snap.exists) {
+        const remote = snap.data() || {};
+        let changed = false;
+        if (this.currentUser && this.currentUser.uid === userObj.uid) {
+          if (remote.tastePreferences && !this.currentUser.hasCompletedTasteOnboarding && remote.hasCompletedTasteOnboarding) {
+            this.currentUser.tastePreferences = remote.tastePreferences;
+            this.currentUser.hasCompletedTasteOnboarding = true;
+            localStorage.setItem(this.tastePreferencesKey, JSON.stringify(remote.tastePreferences));
+            changed = true;
+          }
+          if (remote.titleId && !this.currentUser.titleId) {
+            this.currentUser.titleId = remote.titleId;
+            changed = true;
+          }
+          if (changed) {
+            this.saveSession(this.currentUser);
+          }
+        }
+        return remote;
+      }
+    } catch (e) {
+      // Không làm gián đoạn trải nghiệm đăng nhập nếu Firestore tạm thời offline hoặc rule hạn chế
+      console.warn('[Social Auth] Firestore user sync skipped:', e && e.code ? e.code : e);
+    }
+    return null;
+  }
+
+  // Lắng nghe kết quả trả về sau khi đăng nhập bằng signInWithRedirect (đặc biệt trên Mobile)
+  async checkRedirectResult() {
+    let pendingProvider = null;
+    try {
+      pendingProvider = sessionStorage.getItem(this.pendingRedirectKey);
+    } catch (e) {}
+
+    try {
+      const auth = this.ensureFirebaseAuth();
+      if (!auth || typeof auth.getRedirectResult !== 'function') return null;
+
+      const res = await auth.getRedirectResult();
+      try {
+        sessionStorage.removeItem(this.pendingRedirectKey);
+      } catch (e) {}
+
+      if (res && res.user) {
+        const providerId = (res.credential && res.credential.providerId)
+          || (res.additionalUserInfo && res.additionalUserInfo.providerId)
+          || (Array.isArray(res.user.providerData) && res.user.providerData[0] && res.user.providerData[0].providerId)
+          || pendingProvider
+          || 'google.com';
+
+        const extracted = this.extractFirebaseUser(res.user, providerId);
+        await this.handleSocialLoginSuccess(extracted);
+        return extracted;
+      }
+    } catch (err) {
+      try {
+        sessionStorage.removeItem(this.pendingRedirectKey);
+      } catch (e) {}
+      console.error('[FoodFinder Auth][getRedirectResult] Error:', err && err.code, err && err.message, err);
+      this.handleFirebaseAuthError(err, pendingProvider || 'google');
+    }
+    return null;
+  }
+
+  // Đồng bộ trạng thái nếu phiên Firebase Auth đã sẵn sàng (hỗ trợ trường hợp Safari mobile sau redirect)
+  bindAuthStateListener() {
+    try {
+      const auth = this.ensureFirebaseAuth();
+      if (!auth || typeof auth.onAuthStateChanged !== 'function') return;
+
+      auth.onAuthStateChanged(async fbUser => {
+        if (this._isLoggingOut) return;
+        if (this._redirectCheckPromise) {
+          try {
+            await this._redirectCheckPromise;
+          } catch (e) {}
+        }
+        if (fbUser && !this._isLoggingOut) {
+          const alreadySynced = this.currentUser && (this.currentUser.uid === fbUser.uid || this.currentUser.id === fbUser.uid);
+          if (!alreadySynced) {
+            const providerId = (Array.isArray(fbUser.providerData) && fbUser.providerData[0] && fbUser.providerData[0].providerId) || 'google.com';
+            const extracted = this.extractFirebaseUser(fbUser, providerId);
+            await this.handleSocialLoginSuccess(extracted, { silent: false });
+          }
+        }
+      });
+    } catch (e) {
+      console.warn('[Social Auth] bindAuthStateListener error:', e);
+    }
+  }
+
+  // Thông báo lỗi tiếng Việt cụ thể theo mã lỗi Firebase Auth (không nuốt lỗi gốc)
+  getAuthErrorMessage(err, providerName) {
+    const info = this.normalizeProviderInfo(providerName);
+    const code = (err && err.code) ? String(err.code) : '';
+    const rawMsg = (err && err.message) ? String(err.message) : '';
+    const cleanDetail = rawMsg
+      .replace(/^Firebase:\s*/i, '')
+      .replace(new RegExp(`\\s*\\(${code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)\\.?$`), '')
+      .trim();
+    const shortDetail = cleanDetail ? cleanDetail.slice(0, 140) : '';
+    const host = (typeof window !== 'undefined' && window.location && window.location.hostname) ? window.location.hostname : 'hiện tại';
+
+    switch (code) {
+      case 'auth/popup-blocked':
+        return `Trình duyệt đang chặn cửa sổ bật lên (pop-up). Hệ thống đang tự động chuyển hướng sang trang đăng nhập ${info.label}... (${code})`;
+      case 'auth/popup-closed-by-user':
+        return `Bạn đã đóng cửa sổ đăng nhập ${info.label} trước khi hoàn tất. Vui lòng thử lại. (${code})`;
+      case 'auth/cancelled-popup-request':
+        return `Yêu cầu đăng nhập trước đó đã bị hủy do mở nhiều cửa sổ cùng lúc. Vui lòng bấm lại để đăng nhập bằng ${info.label}. (${code})`;
+      case 'auth/user-cancelled':
+      case 'auth/redirect-cancelled-by-user':
+        return `Bạn đã hủy cấp quyền đăng nhập bằng ${info.label}. (${code})`;
+      case 'auth/redirect-operation-pending':
+        return `Đang có một phiên chuyển hướng đăng nhập ${info.label} khác đang xử lý. Vui lòng đợi giây lát. (${code})`;
+      case 'auth/account-exists-with-different-credential':
+        return `Email này đã được đăng ký bằng phương thức đăng nhập khác (Google hoặc Facebook). Vui lòng đăng nhập bằng phương thức bạn đã dùng trước đó. (${code})`;
+      case 'auth/credential-already-in-use':
+        return `Tài khoản ${info.label} này đã được liên kết với một người dùng khác. (${code})`;
+      case 'auth/unauthorized-domain':
+        return `Tên miền "${host}" chưa được cấp phép trong Firebase Auth (Authorized Domains). Vui lòng thêm "${host}" trên Firebase Console. (${code})`;
+      case 'auth/operation-not-allowed':
+        return `Phương thức đăng nhập ${info.label} chưa được bật hoặc chưa cấu hình App ID / App Secret trong Firebase Console. (${code})`;
+      case 'auth/configuration-not-found':
+        return `Firebase Authentication chưa được bật cho project "${(window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.projectId) || 'foodfinder-76596'}". Vào Firebase Console → Authentication → bấm "Get started" và bật ${info.label}. (${code})`;
+      case 'auth/invalid-credential':
+      case 'auth/invalid-oauth-client-id':
+      case 'auth/missing-or-invalid-nonce':
+      case 'auth/app-not-authorized':
+      case 'auth/auth-domain-config-required':
+      case 'auth/invalid-api-key':
+        return `Lỗi cấu hình ${info.label} App hoặc Firebase Auth (kiểm tra App ID, App Secret và OAuth Redirect URI: https://foodfinder-76596.firebaseapp.com/__/auth/handler). (${code})`;
+      case 'auth/operation-not-supported-in-this-environment':
+        return `Môi trường trình duyệt hiện tại không hỗ trợ đăng nhập dạng pop-up. Hãy mở bằng trình duyệt Chrome/Safari qua HTTP/HTTPS. (${code})`;
+      case 'auth/network-request-failed':
+        return `Lỗi kết nối mạng khi liên hệ ${info.label}. Vui lòng kiểm tra Internet và thử lại. (${code})`;
+      case 'auth/too-many-requests':
+        return `Bạn đã thử đăng nhập quá nhiều lần. Vui lòng đợi ít phút rồi thử lại. (${code})`;
+      case 'auth/web-storage-unsupported':
+        return `Trình duyệt đang tắt cookie hoặc bộ nhớ web nên không thể hoàn tất đăng nhập ${info.label}. Vui lòng bật cookie và thử lại. (${code})`;
+      case 'auth/user-disabled':
+        return `Tài khoản này đã bị vô hiệu hóa. (${code})`;
+      case 'auth/internal-error':
+        return `Lỗi cấu hình hoặc kết nối xác thực ${info.label} (kiểm tra App ID/Secret trên Firebase Console, Valid OAuth Redirect URI trên Meta Developer hoặc chặn mạng). [${code}]${shortDetail ? ' – ' + shortDetail : ''}`;
+      default: {
+        const codeTag = code || 'unknown_error';
+        return `Đăng nhập ${info.label} thất bại [${codeTag}]${shortDetail ? ': ' + shortDetail : ''}.`;
+      }
+    }
+  }
+
+  // Hiển thị lỗi rõ ràng trên cả Toast và Banner trong Auth Modal
+  showAuthError(message) {
+    if (!message) return;
+    const banner = document.getElementById('auth-error-banner');
+    const textEl = document.getElementById('auth-error-text');
+    if (banner && textEl) {
+      textEl.textContent = message;
+      banner.classList.remove('hidden');
+    }
+    this.showToast(`⚠️ ${message}`);
+  }
+
+  clearAuthError() {
+    const banner = document.getElementById('auth-error-banner');
+    const textEl = document.getElementById('auth-error-text');
+    if (banner) banner.classList.add('hidden');
+    if (textEl) textEl.textContent = '';
+  }
+
+  handleFirebaseAuthError(err, providerName) {
+    const info = this.normalizeProviderInfo(providerName);
+    const code = (err && err.code) ? String(err.code) : 'unknown_error';
+    const message = (err && err.message) ? String(err.message) : String(err || 'Unknown error');
+    console.error(`[FoodFinder Auth Error][${info.label}] code=${code} | message=${message}`, {
+      code,
+      message,
+      email: err && err.email ? err.email : undefined,
+      customData: err && err.customData ? err.customData : undefined,
+      rawError: err
+    });
+    const msg = this.getAuthErrorMessage(err, providerName);
+    this.showAuthError(msg);
+  }
+
+  // Quản lý trạng thái loading/disable của nút Google / Facebook / Apple để tránh bấm đúp
+  setSocialButtonLoading(providerKey, isLoading) {
+    const ids = {
+      google: 'btn-login-google',
+      facebook: 'btn-login-facebook',
+      apple: 'btn-login-apple'
+    };
+    Object.entries(ids).forEach(([key, btnId]) => {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+      btn.disabled = Boolean(isLoading);
+      const arrowEl = btn.querySelector('[data-auth-arrow]');
+      if (arrowEl) {
+        if (isLoading && key === providerKey) {
+          arrowEl.innerHTML = `<span class="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin"></span>`;
+        } else {
+          arrowEl.textContent = '➔';
+        }
+      }
+    });
   }
 
   // Mở modal đăng nhập
@@ -1148,6 +1486,11 @@ class AuthManager {
       return;
     }
 
+    this.clearAuthError();
+    if (!this.isAuthenticating) {
+      this.setSocialButtonLoading(null, false);
+    }
+
     modal.classList.remove('hidden');
     modal.style.display = 'flex';
     const sheet = modal.querySelector('.modal-sheet');
@@ -1155,8 +1498,6 @@ class AuthManager {
       sheet.classList.add('translate-y-full');
       requestAnimationFrame(() => sheet.classList.remove('translate-y-full'));
     }
-
-    this.renderBiometricQuickLogin();
 
     if (window.soundFX && window.soundFX.playPop) {
       window.soundFX.playPop();
@@ -1167,6 +1508,7 @@ class AuthManager {
   closeLoginModal() {
     const modal = document.getElementById('auth-modal');
     if (!modal) return;
+    this.clearAuthError();
     const sheet = modal.querySelector('.modal-sheet');
     if (sheet) sheet.classList.add('translate-y-full');
     setTimeout(() => {
@@ -1177,69 +1519,12 @@ class AuthManager {
     }, 250);
   }
 
-  // Hiển thị phần Đăng nhập nhanh bằng Khuôn mặt / Dấu vân tay cho LẦN THỨ 2 TRỞ ĐI
+  // Đã gỡ bỏ phần đăng nhập khuôn mặt / vân tay trên pop-up đăng nhập
   renderBiometricQuickLogin() {
     const container = document.getElementById('auth-biometric-section');
-    if (!container) return;
-
-    const saved = this.getPrimarySavedAccount();
-    if (saved && saved.biometricEnabled) {
-      container.innerHTML = `
-        <div class="p-4 rounded-2xl bg-gradient-to-br from-rose-50/90 via-amber-50/60 to-orange-50/90 border-2 border-rose-200/90 shadow-xs space-y-3">
-          <div class="flex items-center gap-3">
-            <div class="relative shrink-0">
-              <img src="${saved.avatar || this.defaultAvatars[0]}" alt="${saved.name}" class="w-12 h-12 rounded-full object-cover border-2 border-white shadow-xs" />
-              <span class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[10px] shadow-2xs">
-                ✓
-              </span>
-            </div>
-            <div class="min-w-0 flex-1 leading-tight">
-              <div class="text-[10.5px] font-bold text-stone-500">Tài khoản đã đăng ký trên máy này:</div>
-              <h4 class="font-extrabold text-stone-900 text-sm truncate mt-0.5">${saved.name}</h4>
-              <p class="text-xs text-rose-600 font-medium truncate mt-0.5 flex items-center gap-1">
-                <span>${this.getProviderBadge(saved.authProvider)}</span>
-                <span class="font-mono text-stone-600 truncate">${saved.email || saved.name}</span>
-              </p>
-            </div>
-          </div>
-
-          <!-- Nút Đăng nhập bằng Sinh trắc học (Face ID / Vân tay) cho lần thứ 2 trở đi -->
-          <button onclick="window.authManager.loginWithBiometrics()" 
-            class="w-full py-3 bg-gradient-to-r from-rose-500 via-orange-500 to-amber-500 hover:opacity-95 active:scale-98 text-white rounded-2xl font-black text-xs sm:text-sm shadow-md shadow-rose-200 transition cursor-pointer flex items-center justify-center gap-2">
-            <svg class="w-5 h-5 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M7 3H5a2 2 0 0 0-2 2v2"></path>
-              <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
-              <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
-              <path d="M3 17v2a2 2 0 0 0 2 2h2"></path>
-              <path d="M9 10h.01"></path>
-              <path d="M15 10h.01"></path>
-              <path d="M9.5 15a3.5 3.5 0 0 0 5 0"></path>
-            </svg>
-            <span>Đăng Nhập Khuôn Mặt / Dấu Vân Tay</span>
-          </button>
-
-          <div class="flex items-center justify-center gap-2 text-[10.5px] text-stone-500">
-            <span>✨ Nhận diện tức thì cho lần đăng nhập thứ 2 trở đi</span>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2 my-2.5">
-          <div class="flex-1 h-px bg-stone-200"></div>
-          <span class="text-[10px] font-bold text-stone-400 uppercase tracking-wider">Hoặc đăng nhập bằng tài khoản khác</span>
-          <div class="flex-1 h-px bg-stone-200"></div>
-        </div>
-      `;
-      container.classList.remove('hidden');
-    } else {
-      container.innerHTML = `
-        <div class="p-3 bg-amber-50/70 border border-amber-200/80 rounded-2xl flex items-center gap-2.5 text-xs text-stone-600 mb-2">
-          <span class="text-xl shrink-0">💡</span>
-          <p class="text-[11px] leading-relaxed">
-            Đăng nhập lần đầu bằng Google, Facebook hoặc Apple để kích hoạt tính năng <strong>Quét khuôn mặt (Face ID) hoặc Dấu vân tay</strong> cho các lần đăng nhập sau siêu tốc!
-          </p>
-        </div>
-      `;
-      container.classList.remove('hidden');
+    if (container) {
+      container.innerHTML = '';
+      container.classList.add('hidden');
     }
   }
 
@@ -1328,89 +1613,94 @@ class AuthManager {
     }
   }
 
-  // 2. Đăng nhập bằng Social (Google, Facebook, Apple)
-  // Khi người dùng chọn thì liên kết đến trang đăng nhập tương ứng
+  // 2. Đăng nhập bằng Social (Google, Facebook, Apple) qua Firebase Auth
+  // - Desktop: Ưu tiên signInWithPopup, tự động chuyển sang signInWithRedirect nếu bị auth/popup-blocked
+  // - Mobile (< 768px hoặc mobile user-agent): Dùng signInWithRedirect để mượt trên trình duyệt di động & hỗ trợ mở app Facebook
   async loginWithSocial(providerName) {
-    providerName = (providerName || 'google').toLowerCase();
-    const meta = {
-      google: {
-        name: 'Google',
-        badge: '🔴 Google',
-        loginUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
-        defaultAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&h=200&q=80',
-        defaultEmail: 'user.foodtinder@gmail.com'
-      },
-      facebook: {
-        name: 'Facebook',
-        badge: '🔵 Facebook',
-        loginUrl: 'https://www.facebook.com/v18.0/dialog/oauth',
-        defaultAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&h=200&q=80',
-        defaultEmail: 'user.foodtinder@facebook.com'
-      },
-      apple: {
-        name: 'Apple',
-        badge: '⚫ Apple ID',
-        loginUrl: 'https://appleid.apple.com/auth/authorize',
-        defaultAvatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=200&h=200&q=80',
-        defaultEmail: 'user.foodtinder@icloud.com'
+    if (this.isAuthenticating) return;
+
+    const info = this.normalizeProviderInfo(providerName);
+    this.isAuthenticating = true;
+    this.clearAuthError();
+    this.setSocialButtonLoading(info.key, true);
+
+    let isRedirecting = false;
+    try {
+      const auth = this.ensureFirebaseAuth();
+      if (!auth) {
+        this.showAuthError('Không thể khởi tạo dịch vụ xác thực Firebase. Vui lòng kiểm tra kết nối mạng và tải lại trang.');
+        return;
       }
-    }[providerName] || {
-      name: providerName,
-      badge: '🌐 ' + providerName,
-      defaultAvatar: this.defaultAvatars[0],
-      defaultEmail: `user@${providerName}.com`
-    };
 
-    this.showToast(`🌐 Đang kết nối tới trang đăng nhập ${meta.name}...`);
+      const isMobile = this.isMobileDevice();
+      const provider = this.createOAuthProvider(info.key, isMobile);
+      if (!provider) {
+        this.showAuthError(`Phương thức đăng nhập ${info.label} hiện chưa được hỗ trợ.`);
+        return;
+      }
 
-    // Bước 1: Thử nghiệm thực tế với Firebase OAuth SDK
-    const auth = this.ensureFirebaseAuth();
-    if (auth && window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey) {
-      let provider;
+      // Nhánh Mobile: Dùng signInWithRedirect tránh kẹt/chặn popup trên Safari/Chrome mobile
+      if (isMobile) {
+        try {
+          sessionStorage.setItem(this.pendingRedirectKey, info.providerId);
+        } catch (e) {}
+        this.showToast(`🌐 Đang chuyển tới trang đăng nhập ${info.label}...`);
+        isRedirecting = true;
+        await auth.signInWithRedirect(provider);
+        return;
+      }
+
+      // Nhánh Desktop: Ưu tiên signInWithPopup
+      this.showToast(`🌐 Đang mở cửa sổ đăng nhập ${info.label}...`);
       try {
-        if (providerName === 'google') {
-          provider = new firebase.auth.GoogleAuthProvider();
-          provider.addScope('profile');
-          provider.addScope('email');
-        } else if (providerName === 'facebook') {
-          provider = new firebase.auth.FacebookAuthProvider();
-          provider.addScope('email');
-          provider.addScope('public_profile');
-        } else if (providerName === 'apple') {
-          provider = new firebase.auth.OAuthProvider('apple.com');
-          provider.addScope('email');
-          provider.addScope('name');
+        const res = await auth.signInWithPopup(provider);
+        if (res && res.user) {
+          const providerId = (res.credential && res.credential.providerId)
+            || (res.additionalUserInfo && res.additionalUserInfo.providerId)
+            || (Array.isArray(res.user.providerData) && res.user.providerData[0] && res.user.providerData[0].providerId)
+            || info.providerId;
+          const extracted = this.extractFirebaseUser(res.user, providerId);
+          await this.handleSocialLoginSuccess(extracted);
         }
-
-        if (provider) {
+      } catch (popupErr) {
+        const errCode = (popupErr && popupErr.code) ? popupErr.code : 'unknown_error';
+        const errMsg = (popupErr && popupErr.message) ? popupErr.message : String(popupErr || '');
+        console.error(`[FoodFinder Auth][${info.label}][signInWithPopup] code=${errCode} | message=${errMsg}`, popupErr);
+        // Tự động chuyển sang signInWithRedirect khi trình duyệt chặn popup
+        if (errCode === 'auth/popup-blocked') {
+          this.showToast(`⚠️ Trình duyệt chặn cửa sổ bật lên. Đang tự động chuyển hướng sang trang đăng nhập ${info.label}...`);
           try {
-            const res = await auth.signInWithPopup(provider);
-            if (res && res.user) {
-              const u = res.user;
-              this.handleSocialLoginSuccess({
-                id: u.uid,
-                name: u.displayName || `${meta.name} User`,
-                email: u.email || `${u.uid}@${providerName}.com`,
-                avatar: u.photoURL || meta.defaultAvatar,
-                authProvider: providerName
-              });
-              return;
-            }
-          } catch (popupErr) {
-            console.warn('[Social Auth] Popup error:', popupErr);
-            if (popupErr.code === 'auth/popup-blocked') {
-              await auth.signInWithRedirect(provider);
-              return;
-            }
-          }
+            sessionStorage.setItem(this.pendingRedirectKey, info.providerId);
+          } catch (e) {}
+          isRedirecting = true;
+          await auth.signInWithRedirect(provider);
+          return;
         }
-      } catch (err) {
-        console.warn('[Social Auth] Firebase OAuth init error:', err);
+        this.handleFirebaseAuthError(popupErr, info.key);
+      }
+    } catch (err) {
+      isRedirecting = false;
+      try {
+        sessionStorage.removeItem(this.pendingRedirectKey);
+      } catch (e) {}
+      const errCode = (err && err.code) ? err.code : 'unknown_error';
+      const errMsg = (err && err.message) ? err.message : String(err || '');
+      console.error(`[FoodFinder Auth][${info.label}][loginWithSocial] code=${errCode} | message=${errMsg}`, err);
+      this.handleFirebaseAuthError(err, info.key);
+    } finally {
+      if (!isRedirecting) {
+        this.isAuthenticating = false;
+        this.setSocialButtonLoading(info.key, false);
+      } else {
+        // An toàn nếu trình duyệt/webview chặn chuyển hướng mà không rời trang
+        setTimeout(() => {
+          if (this.isAuthenticating) {
+            this.isAuthenticating = false;
+            this.setSocialButtonLoading(info.key, false);
+          }
+        }, 8000);
       }
     }
-
-    // Bước 2: Hiển thị giao diện cấp quyền liên kết OAuth trực quan, giúp người dùng đăng nhập ngay lập tức trên mọi môi trường
-    this.openSocialConfirmModal(providerName, meta);
   }
 
   // Mở hộp thoại xác nhận OAuth tài khoản mạng xã hội
@@ -1499,26 +1789,37 @@ class AuthManager {
   }
 
   // 3. Xử lý sau khi đăng nhập Social thành công
-  // Tự động kích hoạt Đăng nhập Sinh trắc học (Khuôn mặt / Vân tay) cho lần đăng nhập thứ 2 trở đi
-  handleSocialLoginSuccess(userData) {
+  // Đồng bộ vào localStorage & Firestore, đóng modal đăng nhập và kích hoạt sinh trắc học cho lần sau
+  async handleSocialLoginSuccess(userData, opts = {}) {
     if (!userData) return;
-    const providerName = (userData.authProvider || 'google').toLowerCase();
-    const providerBadge = this.getProviderBadge(providerName);
+    const providerInfo = this.normalizeProviderInfo(userData.providerId || userData.authProvider);
+    const providerName = providerInfo.key;
+    const providerId = userData.providerId || providerInfo.providerId;
+    const providerBadge = this.getProviderBadge(providerId);
+    const userId = userData.uid || userData.id;
 
     // Kiểm tra tài khoản đã lưu trên máy
-    const existing = this.savedAccounts.find(a => 
-      (userData.id && a.id === userData.id) || 
+    const existing = this.savedAccounts.find(a =>
+      (userId && (a.uid === userId || a.id === userId)) ||
       (userData.email && a.email && a.email === userData.email)
     );
 
     const isFirstLogin = !existing || !existing.hasCompletedTasteOnboarding;
+    const resolvedId = userId || (existing ? (existing.uid || existing.id) : 'usr_' + Date.now());
+    const resolvedName = userData.displayName || userData.name || (existing ? existing.name : 'Thực Khách');
+    const resolvedAvatar = userData.photoURL || userData.avatar || (existing ? existing.avatar : providerInfo.defaultAvatar || this.defaultAvatars[0]);
+
     const newUser = {
-      id: userData.id || (existing ? existing.id : 'usr_' + Date.now()),
-      name: userData.name || (existing ? existing.name : 'Thực Khách'),
+      uid: resolvedId,
+      id: resolvedId,
+      displayName: resolvedName,
+      name: resolvedName,
       email: userData.email || (existing ? existing.email : ''),
-      avatar: userData.avatar || (existing ? existing.avatar : this.defaultAvatars[0]),
-      titleId: existing ? existing.titleId : null,
+      photoURL: resolvedAvatar,
+      avatar: resolvedAvatar,
+      providerId: providerId,
       authProvider: providerName,
+      titleId: existing ? existing.titleId : null,
       biometricEnabled: true, // Kích hoạt Face ID / Vân tay cho lần đăng nhập thứ 2 trở đi
       hasCompletedTasteOnboarding: existing ? Boolean(existing.hasCompletedTasteOnboarding) : false,
       tastePreferences: existing && existing.tastePreferences ? existing.tastePreferences : this.loadTastePreferences(),
@@ -1530,26 +1831,31 @@ class AuthManager {
     this.saveRegisteredAccount(newUser);
     this.closeLoginModal();
 
-    if (window.soundFX && window.soundFX.playMatch) {
-      window.soundFX.playMatch();
-    }
-    this.showToast(`🎉 Chào mừng ${newUser.name}! Đăng nhập ${providerBadge} thành công & Đã kích hoạt Vân tay/Face ID!`);
+    // Đồng bộ hồ sơ người dùng (uid, displayName, email, photoURL, providerId) lên Firestore
+    const remoteProfile = await this.syncUserToFirestore(newUser);
 
-    if (isFirstLogin) {
-      setTimeout(() => {
-        this.openTasteOnboardingModal();
-      }, 700);
+    if (!opts.silent) {
+      if (window.soundFX && window.soundFX.playMatch) {
+        window.soundFX.playMatch();
+      }
+      this.showToast(`🎉 Chào mừng ${newUser.name}! Đăng nhập ${providerBadge} thành công!`);
+
+      const shouldShowOnboarding = isFirstLogin && !(remoteProfile && remoteProfile.hasCompletedTasteOnboarding);
+      if (shouldShowOnboarding) {
+        setTimeout(() => {
+          this.openTasteOnboardingModal();
+        }, 700);
+      }
     }
   }
 
   getProviderBadge(provider) {
     if (!provider) return '🌐 Tài khoản';
-    switch (provider.toLowerCase()) {
-      case 'google': return '🔴 Google';
-      case 'facebook': return '🔵 Facebook';
-      case 'apple': return '⚫ Apple ID';
-      default: return '🌐 ' + this.capitalize(provider);
-    }
+    const raw = String(provider).toLowerCase();
+    if (raw === 'google' || raw === 'google.com' || raw.includes('google')) return '🔴 Google';
+    if (raw === 'facebook' || raw === 'facebook.com' || raw.includes('facebook')) return '🔵 Facebook';
+    if (raw === 'apple' || raw === 'apple.com' || raw.includes('apple')) return '⚫ Apple ID';
+    return '🌐 ' + this.capitalize(provider);
   }
 
   capitalize(str) {
@@ -1573,14 +1879,26 @@ class AuthManager {
       : '🔓 Đã tắt đăng nhập nhanh sinh trắc học.');
   }
 
-  // Đăng xuất tài khoản
-  logout() {
+  // Đăng xuất tài khoản (bao gồm đăng xuất phiên Firebase Auth)
+  async logout() {
     if (confirm('Bạn có chắc chắn muốn đăng xuất khỏi tài khoản không?')) {
       const prevName = this.currentUser ? this.currentUser.name : 'bạn';
+      this._isLoggingOut = true;
+      try {
+        const auth = this.ensureFirebaseAuth();
+        if (auth && typeof auth.signOut === 'function') {
+          await auth.signOut().catch(err => console.warn('[Social Auth] signOut error:', err));
+        }
+      } catch (e) {
+        console.warn('[Social Auth] logout error:', e);
+      }
       this.saveSession(null);
       this.closeProfileModal();
       this.showToast(`👋 Đã đăng xuất tài khoản ${prevName}. Hẹn gặp lại bạn!`);
       if (window.soundFX && window.soundFX.playPop) window.soundFX.playPop();
+      setTimeout(() => {
+        this._isLoggingOut = false;
+      }, 300);
     }
   }
 
@@ -1603,7 +1921,7 @@ class AuthManager {
 
     if (avatarEl) avatarEl.src = user.avatar || this.defaultAvatars[0];
     if (nameEl) nameEl.textContent = user.name || 'Người dùng';
-    if (emailEl) emailEl.textContent = user.email ? `${this.getProviderBadge(user.authProvider)} • ${user.email}` : this.getProviderBadge(user.authProvider);
+    if (emailEl) emailEl.textContent = user.email ? `${this.getProviderBadge(user.providerId || user.authProvider)} • ${user.email}` : this.getProviderBadge(user.providerId || user.authProvider);
     if (bioToggleText) bioToggleText.textContent = user.biometricEnabled !== false ? 'Đã bật' : 'Đã tắt';
 
     const likedCount = (window.app && window.app.likedFoods) ? window.app.likedFoods.length : 0;
@@ -1636,7 +1954,9 @@ class AuthManager {
     const newName = prompt('Nhập tên hiển thị mới của bạn:', currentName);
     if (newName && newName.trim() && newName.trim() !== currentName) {
       this.currentUser.name = newName.trim();
+      this.currentUser.displayName = newName.trim();
       this.saveSession(this.currentUser);
+      this.syncUserToFirestore(this.currentUser);
       const nameEl = document.getElementById('profile-modal-name');
       if (nameEl) nameEl.textContent = this.currentUser.name;
       this.syncUI();
@@ -1706,6 +2026,7 @@ class AuthManager {
     if (this.currentUser) {
       this.currentUser.titleId = titleId;
       this.saveSession(this.currentUser);
+      this.syncUserToFirestore(this.currentUser);
     }
 
     this.renderTitlesList();
@@ -1918,29 +2239,15 @@ class AuthManager {
           </button>
         `;
       } else {
-        const saved = this.getPrimarySavedAccount();
         topbarAuthContainer.innerHTML = `
           <button onclick="window.authManager.openLoginModal()" 
             class="w-8 h-8 sm:w-auto sm:px-3 sm:py-1.5 rounded-full bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-600 hover:to-amber-600 active:scale-95 text-white font-extrabold text-xs shadow-xs transition flex items-center justify-center sm:gap-1.5 cursor-pointer shrink-0"
             title="Đăng nhập tài khoản">
-            ${saved ? `
-              <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M7 3H5a2 2 0 0 0-2 2v2"></path>
-                <path d="M17 3h2a2 2 0 0 1 2 2v2"></path>
-                <path d="M21 17v2a2 2 0 0 1-2 2h-2"></path>
-                <path d="M3 17v2a2 2 0 0 0 2 2h2"></path>
-                <path d="M9 10h.01"></path>
-                <path d="M15 10h.01"></path>
-                <path d="M9.5 15a3.5 3.5 0 0 0 5 0"></path>
-              </svg>
-              <span class="hidden sm:inline">👆 Quét vân tay (${saved.name.split(' ').pop()})</span>
-            ` : `
-              <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
-                <circle cx="12" cy="7" r="4"></circle>
-              </svg>
-              <span class="hidden sm:inline">Đăng nhập</span>
-            `}
+            <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span class="hidden sm:inline">Đăng nhập</span>
           </button>
         `;
       }
@@ -1966,7 +2273,6 @@ class AuthManager {
           </div>
         `;
       } else {
-        const saved = this.getPrimarySavedAccount();
         greetingEl.innerHTML = `
           <div class="flex items-center justify-between gap-1.5">
             <div class="flex items-center gap-1.5 font-extrabold text-stone-900 text-sm leading-tight">
@@ -1974,7 +2280,7 @@ class AuthManager {
               <span class="inline-block animate-wave text-lg">👋</span>
             </div>
             <button onclick="window.authManager.openLoginModal()" class="text-[10.5px] font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2 py-0.5 rounded-full transition cursor-pointer shrink-0 flex items-center gap-1">
-              ${saved ? '<span>👆 Quét vân tay</span>' : '<span>Đăng nhập</span>'}
+              <span>Đăng nhập</span>
             </button>
           </div>
         `;

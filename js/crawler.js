@@ -46,7 +46,9 @@ class ShopStatusCacheManager {
     this.config = config || (typeof FIREBASE_CONFIG !== 'undefined' ? FIREBASE_CONFIG : {});
     this.memoryCache = new Map(); // key: `${cityId}_${shopId}` -> { isOpen, statusText, detailText, openStr, closeStr, updatedAt, expiresAt }
     this.ttlMs = 15 * 60 * 1000; // 15 phút TTL
-    this.rtdbBaseUrl = `https://${this.config.projectId || 'foodfinder-76596'}-default-rtdb.firebaseio.com/shop_status_cache`;
+    const rawDbUrl = (this.config && this.config.databaseURL) ? String(this.config.databaseURL).replace(/\/+$/, '') : '';
+    this.rtdbEnabled = Boolean(rawDbUrl);
+    this.rtdbBaseUrl = rawDbUrl ? `${rawDbUrl}/shop_status_cache` : '';
   }
 
   // Đọc đồng bộ từ RAM (0ms latency)
@@ -61,15 +63,20 @@ class ShopStatusCacheManager {
     return item;
   }
 
-  // Lấy trạng thái từ RAM -> RTDB REST API (0 read Firestore)
+  // Lấy trạng thái từ RAM -> RTDB REST API (chỉ gọi khi RTDB đã cấu hình databaseURL)
   async getStatus(cityId, shopId) {
     const cached = this.peekMemoryStatus(cityId, shopId);
     if (cached) return cached;
+    if (!this.rtdbEnabled || !this.rtdbBaseUrl) return null;
 
     const key = `${cityId || 'quynhon'}_${shopId}`;
     try {
       const url = `${this.rtdbBaseUrl}/${encodeURIComponent(cityId || 'quynhon')}/${encodeURIComponent(shopId)}.json`;
       const res = await fetch(url);
+      if (res.status === 404) {
+        this.rtdbEnabled = false;
+        return null;
+      }
       if (res.ok) {
         const data = await res.json();
         if (data && typeof data.isOpen === 'boolean') {
@@ -85,7 +92,7 @@ class ShopStatusCacheManager {
     return null;
   }
 
-  // Ghi trạng thái vào RAM & RTDB REST API (0 write Firestore, ~120 bytes)
+  // Ghi trạng thái vào RAM & RTDB REST API (nếu RTDB đã cấu hình)
   async setStatus(cityId, shopId, statusObj) {
     if (!shopId || !statusObj) return;
     const key = `${cityId || 'quynhon'}_${shopId}`;
@@ -102,6 +109,7 @@ class ShopStatusCacheManager {
     };
 
     this.memoryCache.set(key, payload);
+    if (!this.rtdbEnabled || !this.rtdbBaseUrl) return;
 
     try {
       const url = `${this.rtdbBaseUrl}/${encodeURIComponent(cityId || 'quynhon')}/${encodeURIComponent(shopId)}.json`;
@@ -109,6 +117,8 @@ class ShopStatusCacheManager {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
+      }).then(res => {
+        if (res && res.status === 404) this.rtdbEnabled = false;
       }).catch(() => {});
     } catch (e) {
       // Non-blocking
@@ -117,7 +127,7 @@ class ShopStatusCacheManager {
 
   // Lookahead Prefetching: Tải trước trạng thái danh sách shopIds tiếp theo song song
   async prefetchBatch(cityId, shopIds) {
-    if (!Array.isArray(shopIds) || shopIds.length === 0) return;
+    if (!this.rtdbEnabled || !Array.isArray(shopIds) || shopIds.length === 0) return;
     const needed = shopIds.filter(id => !this.peekMemoryStatus(cityId, id));
     if (needed.length === 0) return;
 
