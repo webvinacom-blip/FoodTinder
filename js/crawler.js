@@ -280,7 +280,9 @@ class CrawlerManager {
       window.APP_DATA.foods = foods;
     }
 
-    if (window.swipeManager) {
+    if (window.app && typeof window.app.syncSwipeDeck === 'function') {
+      window.app.syncSwipeDeck();
+    } else if (window.swipeManager) {
       window.swipeManager.loadCards(foods);
     }
 
@@ -391,7 +393,9 @@ class CrawlerManager {
       window.APP_DATA.foods = currentFoods;
     }
 
-    if (window.swipeManager) {
+    if (window.app && typeof window.app.syncSwipeDeck === 'function') {
+      window.app.syncSwipeDeck();
+    } else if (window.swipeManager) {
       window.swipeManager.loadCards(currentFoods);
     }
 

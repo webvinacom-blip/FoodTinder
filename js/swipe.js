@@ -9,6 +9,7 @@ class TinderSwipeManager {
     this.options = options;
     this.deck = [];
     this.history = [];
+    this.swipedIdsToday = [];
     this.currentIndex = 0;
     this.isDragging = false;
     this.startX = 0;
@@ -19,6 +20,10 @@ class TinderSwipeManager {
     this.activeCard = null;
     this.likeBadge = null;
     this.nopeBadge = null;
+    this._hasLoadedOnce = false;
+    this._lastFilterSignature = null;
+    this._hasActiveFilters = false;
+    this._allSeenRecycled = false;
     this.storageKey = 'foodtinder_swipe_history_v2';
     this.loadSwipeHistory();
   }
@@ -38,12 +43,25 @@ class TinderSwipeManager {
             this.todaySwipes = typeof parsed.todaySwipes === 'number' ? parsed.todaySwipes : 0;
             this.history = Array.isArray(parsed.history) ? parsed.history : [];
             this.sessionLikes = Array.isArray(parsed.sessionLikes) ? parsed.sessionLikes : [];
+            this.swipedIdsToday = Array.isArray(parsed.swipedIdsToday)
+              ? parsed.swipedIdsToday.map(id => String(id))
+              : [];
+            // Backfill từ history nếu nâng cấp từ dữ liệu cũ chưa có swipedIdsToday
+            if (this.swipedIdsToday.length === 0 && this.history.length > 0) {
+              const idSet = new Set();
+              this.history.forEach(h => {
+                const fid = h && h.food ? h.food.id : h?.foodId;
+                if (fid !== undefined && fid !== null) idSet.add(String(fid));
+              });
+              this.swipedIdsToday = Array.from(idSet);
+            }
             return;
           } else {
-            // Sang ngày mới: reset số lượt quẹt hôm nay về 0
+            // Sang ngày mới: reset số lượt quẹt & danh sách quán đã quẹt hôm nay
             this.todaySwipes = 0;
             this.history = [];
             this.sessionLikes = [];
+            this.swipedIdsToday = [];
             this.saveSwipeHistory();
             return;
           }
@@ -59,6 +77,7 @@ class TinderSwipeManager {
       : 0;
     this.todaySwipes = fallbackCount;
     this.totalSwipes = fallbackCount;
+    this.swipedIdsToday = [];
     this.saveSwipeHistory();
   }
 
@@ -72,6 +91,7 @@ class TinderSwipeManager {
         totalSwipes: this.totalSwipes || 0,
         history: (this.history || []).slice(-100),
         sessionLikes: (this.sessionLikes || []).slice(-20),
+        swipedIdsToday: (this.swipedIdsToday || []).slice(-500),
         updatedAt: Date.now()
       };
       localStorage.setItem(this.storageKey, JSON.stringify(payload));
@@ -87,9 +107,63 @@ class TinderSwipeManager {
     return this.todaySwipes || 0;
   }
 
+  getExcludedFoodIds() {
+    const excluded = new Set();
+    if (Array.isArray(this.swipedIdsToday)) {
+      this.swipedIdsToday.forEach(id => {
+        if (id !== undefined && id !== null) excluded.add(String(id));
+      });
+    }
+    if (Array.isArray(this.history)) {
+      this.history.forEach(h => {
+        const fid = h && h.food ? h.food.id : h?.foodId;
+        if (fid !== undefined && fid !== null) excluded.add(String(fid));
+      });
+    }
+    if (window.app && Array.isArray(window.app.likedFoods)) {
+      window.app.likedFoods.forEach(item => {
+        const fid = (item && typeof item === 'object') ? item.id : item;
+        if (fid !== undefined && fid !== null) excluded.add(String(fid));
+      });
+    }
+    return excluded;
+  }
+
+  shuffleArray(arr) {
+    const copy = Array.isArray(arr) ? [...arr] : [];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  pruneUpcomingExcludedCards() {
+    if (!Array.isArray(this.deck) || this.currentIndex >= this.deck.length) return;
+    const excludedIds = this.getExcludedFoodIds();
+    if (excludedIds.size === 0) return;
+    const seenPrefix = this.deck.slice(0, this.currentIndex);
+    const remaining = this.deck.slice(this.currentIndex).filter(f => f && !excludedIds.has(String(f.id)));
+    this.deck = seenPrefix.concat(remaining);
+  }
+
   recordSwipeEvent(action, targetFood) {
     if (this.todaySwipes === undefined) {
       this.loadSwipeHistory();
+    }
+    if (!Array.isArray(this.swipedIdsToday)) {
+      this.swipedIdsToday = [];
+    }
+    if (targetFood && targetFood.id !== undefined && targetFood.id !== null) {
+      const idStr = String(targetFood.id);
+      if (!this.swipedIdsToday.includes(idStr)) {
+        this.swipedIdsToday.push(idStr);
+        if (this.swipedIdsToday.length > 500) {
+          this.swipedIdsToday = this.swipedIdsToday.slice(-500);
+        }
+      }
     }
     this.todaySwipes = (this.todaySwipes || 0) + 1;
     this.totalSwipes = (this.totalSwipes || 0) + 1;
@@ -106,13 +180,18 @@ class TinderSwipeManager {
   isFoodValidForSwipe(food) {
     if (!food) return false;
     if (food.gmapsVerified === false) return false;
+    if (food.mapVerified === false || food.isGoogleMapValid === false || food.hasValidMap === false || food.unreliableLocation === true || food.isLocationUnverified === true) return false;
     if (typeof window.isPermanentlyClosedRestaurant === 'function' && window.isPermanentlyClosedRestaurant(food)) return false;
     if (typeof window.isValidQualityFood === 'function' && !window.isValidQualityFood(food)) return false;
     if (food.isPermanentlyClosed || food.isClosedPermanently || food.isClosed === true) return false;
     const op = String(food.operatingStatus || '').toLowerCase();
     if (op === 'permanently_closed' || op === 'closed_permanently' || op === 'closed' || op === 'inactive' || op === 'paused') return false;
-    const status = window.getRestaurantStatus ? window.getRestaurantStatus(food) : { isOpen: true };
-    return Boolean(status && status.isOpen);
+    const requireOpen = !(window.app && window.app.moodFilter && window.app.moodFilter.openOnly === false);
+    if (requireOpen) {
+      const status = window.getRestaurantStatus ? window.getRestaurantStatus(food) : { isOpen: true };
+      return Boolean(status && status.isOpen);
+    }
+    return true;
   }
 
   getContainer() {
@@ -122,17 +201,44 @@ class TinderSwipeManager {
     return this.container;
   }
 
-  loadCards(foods) {
-    const list = Array.isArray(foods) && foods.length > 0 ? foods : ((window.APP_DATA && window.APP_DATA.foods) || []);
-    // 1. Lọc bỏ quán đã đóng cửa, quán ảo, vi phạm chất lượng hoặc chế độ ăn kiêng
-    let validFoods = list.filter(food => {
-      if (!this.isFoodValidForSwipe(food)) return false;
-      if (window.tasteManager && typeof window.tasteManager.isFoodAllowedByPreferences === 'function' && !window.tasteManager.isFoodAllowedByPreferences(food)) return false;
-      return true;
-    });
+  loadCards(foods, options = {}) {
+    const opts = (options && typeof options === 'object') ? options : {};
+    const hasExplicitList = Array.isArray(foods);
+    const hasAppMoodFn = Boolean(window.app && typeof window.app.getFoodsForCurrentMood === 'function');
 
-    // Fallback nếu bộ lọc quá ngặt nghèo khiến danh sách rỗng: nạp lại toàn bộ quán đang mở cửa của thành phố hiện tại
-    if (validFoods.length === 0) {
+    let sourceList;
+    let isPreRanked = false;
+    if (hasExplicitList) {
+      sourceList = foods;
+      isPreRanked = opts.preserveOrder !== false;
+    } else if (hasAppMoodFn) {
+      sourceList = window.app.getFoodsForCurrentMood();
+      isPreRanked = opts.preserveOrder !== false;
+    } else {
+      sourceList = (window.APP_DATA && window.APP_DATA.foods) || [];
+      isPreRanked = opts.preserveOrder === true;
+    }
+
+    const hasActiveFilters = (typeof opts.hasActiveFilters === 'boolean')
+      ? opts.hasActiveFilters
+      : Boolean(window.app && typeof window.app.hasActiveUserFilters === 'function' && window.app.hasActiveUserFilters());
+
+    // 1. Lọc bỏ quán đóng cửa/lỗi chất lượng/vi phạm ăn kiêng & chống trùng ID (giữ nguyên thứ tự gốc)
+    const seenInputIds = new Set();
+    let validFoods = [];
+    for (let i = 0; i < sourceList.length; i++) {
+      const food = sourceList[i];
+      if (!food || food.id === undefined || food.id === null) continue;
+      const idStr = String(food.id);
+      if (seenInputIds.has(idStr)) continue;
+      if (!this.isFoodValidForSwipe(food)) continue;
+      if (window.tasteManager && typeof window.tasteManager.isFoodAllowedByPreferences === 'function' && !window.tasteManager.isFoodAllowedByPreferences(food)) continue;
+      seenInputIds.add(idStr);
+      validFoods.push(food);
+    }
+
+    // 2. Fallback chỉ chạy khi KHÔNG có bộ lọc chủ động của người dùng (tránh phá vỡ bộ lọc)
+    if (validFoods.length === 0 && !hasActiveFilters) {
       const curCityId = (window.APP_DATA?.currentCity?.cityId || 'quynhon').toLowerCase();
       const curCityName = (window.APP_DATA?.currentCity?.name || 'Quy Nhơn').toLowerCase();
       const allFoods = (window.APP_DATA && window.APP_DATA.foods) || [];
@@ -149,24 +255,69 @@ class TinderSwipeManager {
         return false;
       });
       const pool = cityFoods.length > 0 ? cityFoods : allFoods;
-      validFoods = pool.filter(food => this.isFoodValidForSwipe(food));
+      validFoods = pool.filter(food =>
+        this.isFoodValidForSwipe(food) &&
+        (!window.tasteManager || typeof window.tasteManager.isFoodAllowedByPreferences !== 'function' || window.tasteManager.isFoodAllowedByPreferences(food))
+      );
+      isPreRanked = false;
     }
 
-    // 2. Sắp xếp ưu tiên theo điểm Chuẩn Gu cao nhất
-    validFoods.sort((a, b) => {
-      const scoreB = (window.tasteManager && typeof window.tasteManager.calculateMatchScore === 'function')
-        ? window.tasteManager.calculateMatchScore(b)
-        : 75;
-      const scoreA = (window.tasteManager && typeof window.tasteManager.calculateMatchScore === 'function')
-        ? window.tasteManager.calculateMatchScore(a)
-        : 75;
-      return scoreB - scoreA;
-    });
+    // 3. Chỉ sort fallback khi danh sách chưa được xếp hạng & đa dạng hóa từ Contextual Fusion
+    if (!isPreRanked && validFoods.length > 1) {
+      const currentMoodId = window.app?.moodFilter?.moodId || window.app?.currentMood || '';
+      validFoods.sort((a, b) => {
+        const scoreB = (window.tasteManager && typeof window.tasteManager.calculateMatchScore === 'function')
+          ? window.tasteManager.calculateMatchScore(b, currentMoodId)
+          : 75;
+        const scoreA = (window.tasteManager && typeof window.tasteManager.calculateMatchScore === 'function')
+          ? window.tasteManager.calculateMatchScore(a, currentMoodId)
+          : 75;
+        return scoreB - scoreA;
+      });
+    }
+
+    // 4. Loại trừ các quán đã quẹt hôm nay & quán đã thích để tránh lặp lại quán cũ
+    this._allSeenRecycled = false;
+    if (opts.includeSwiped !== true && validFoods.length > 0) {
+      const excludedIds = this.getExcludedFoodIds();
+      if (excludedIds.size > 0) {
+        const freshFoods = [];
+        const seenFoods = [];
+        validFoods.forEach(f => {
+          if (excludedIds.has(String(f.id))) {
+            seenFoods.push(f);
+          } else {
+            freshFoods.push(f);
+          }
+        });
+
+        if (freshFoods.length > 0) {
+          validFoods = freshFoods;
+        } else if (seenFoods.length > 0) {
+          // Đã quẹt/thích hết toàn bộ quán phù hợp trong nhóm này -> xáo trộn vòng mới (ưu tiên quán chưa thích trước)
+          const likedIds = new Set(
+            (window.app && Array.isArray(window.app.likedFoods) ? window.app.likedFoods : [])
+              .map(item => String((item && typeof item === 'object') ? item.id : item))
+          );
+          const skippedOnly = seenFoods.filter(f => !likedIds.has(String(f.id)));
+          const alreadyLiked = seenFoods.filter(f => likedIds.has(String(f.id)));
+          validFoods = this.shuffleArray(skippedOnly).concat(this.shuffleArray(alreadyLiked));
+          this._allSeenRecycled = true;
+        }
+      }
+    } else if (opts.shuffle === true && validFoods.length > 1) {
+      validFoods = this.shuffleArray(validFoods);
+    }
 
     this.deck = validFoods;
     this.currentIndex = 0;
     this.isAnimating = false;
     this.isDragging = false;
+    this._hasLoadedOnce = true;
+    this._hasActiveFilters = hasActiveFilters;
+    this._lastFilterSignature = (opts.filterSignature !== undefined)
+      ? opts.filterSignature
+      : (window.app && typeof window.app.getSwipeFilterSignature === 'function' ? window.app.getSwipeFilterSignature() : '');
 
     // Lookahead Prefetching: Tải trước trạng thái RTDB (0 read Firestore) cho 8 quán đầu tiên
     if (typeof window !== 'undefined' && window.shopStatusCacheManager && Array.isArray(validFoods) && validFoods.length > 0) {
@@ -252,8 +403,9 @@ class TinderSwipeManager {
         ? window.app.isFoodWillReturn(food.id)
         : (window.app && typeof window.app.isWillReturn === 'function' ? window.app.isWillReturn(food.id) : false);
 
+      const activeMoodId = window.app?.moodFilter?.moodId || window.app?.currentMood || '';
       const matchScore = (window.tasteManager && typeof window.tasteManager.calculateMatchScore === 'function')
-        ? window.tasteManager.calculateMatchScore(food)
+        ? window.tasteManager.calculateMatchScore(food, activeMoodId)
         : null;
       const isTasteMatch = matchScore && matchScore >= 80;
 
@@ -683,11 +835,12 @@ class TinderSwipeManager {
     const freshDeck = typeof window.app.getFoodsForCurrentMood === 'function' ? window.app.getFoodsForCurrentMood() : [];
     if (!freshDeck || freshDeck.length === 0) return;
 
-    const swipedIds = new Set(this.history.map(h => h.food.id));
-    const currentDeckIds = new Set(this.deck.map(f => f.id));
+    const excludedIds = this.getExcludedFoodIds();
+    const currentDeckIds = new Set(this.deck.map(f => String(f.id)));
     const newAdditions = freshDeck
-      .filter(f => !currentDeckIds.has(f.id) && !swipedIds.has(f.id))
-      .filter(f => this.isFoodValidForSwipe(f));
+      .filter(f => f && !currentDeckIds.has(String(f.id)) && !excludedIds.has(String(f.id)))
+      .filter(f => this.isFoodValidForSwipe(f))
+      .filter(f => !window.tasteManager || typeof window.tasteManager.isFoodAllowedByPreferences !== 'function' || window.tasteManager.isFoodAllowedByPreferences(f));
 
     if (newAdditions.length > 0) {
       this.deck = this.deck.concat(newAdditions);
@@ -731,8 +884,24 @@ class TinderSwipeManager {
       window.soundFX && window.soundFX.playPop();
       this.currentIndex--;
       const last = this.history.pop();
-      if (last && (last.action === 'like' || last.action === 'superlike')) {
-        window.app.removeLikedFood(last.food.id);
+      if (last && last.food) {
+        const lastIdStr = String(last.food.id);
+        if (last.action === 'like' || last.action === 'superlike') {
+          if (window.app && typeof window.app.removeLikedFood === 'function') {
+            window.app.removeLikedFood(last.food.id);
+          }
+          if (Array.isArray(this.sessionLikes) && this.sessionLikes.length > 0) {
+            const topLike = this.sessionLikes[this.sessionLikes.length - 1];
+            if (topLike && String(topLike.id) === lastIdStr) {
+              this.sessionLikes.pop();
+            }
+          }
+        }
+        // Gỡ khỏi swipedIdsToday nếu không còn bản ghi nào khác trong history
+        const stillInHistory = this.history.some(h => h && h.food && String(h.food.id) === lastIdStr);
+        if (!stillInHistory && Array.isArray(this.swipedIdsToday)) {
+          this.swipedIdsToday = this.swipedIdsToday.filter(id => String(id) !== lastIdStr);
+        }
       }
       if (this.todaySwipes > 0) this.todaySwipes--;
       if (this.totalSwipes > 0) this.totalSwipes--;
@@ -753,17 +922,62 @@ class TinderSwipeManager {
 
   reloadDeck() {
     if (this.isAnimating) return;
-    const foods = (window.app && typeof window.app.getFoodsForCurrentMood === 'function')
+    const hasAppMoodFn = Boolean(window.app && typeof window.app.getFoodsForCurrentMood === 'function');
+    const foods = hasAppMoodFn
       ? window.app.getFoodsForCurrentMood()
       : ((window.APP_DATA && window.APP_DATA.foods && window.APP_DATA.foods.length > 0)
           ? window.APP_DATA.foods
           : (typeof APP_DATA !== 'undefined' && APP_DATA.foods ? APP_DATA.foods : this.deck));
-    this.history = [];
-    this.currentIndex = 0;
-    this.loadCards(foods);
-    if (window.soundFX && window.soundFX.playPop) window.soundFX.playPop();
-    if (window.app && typeof window.app.showToast === 'function') {
-      window.app.showToast('🔄 Đã tải lại danh sách món đang mở cửa!');
+    const hasActiveFilters = Boolean(window.app && typeof window.app.hasActiveUserFilters === 'function' && window.app.hasActiveUserFilters());
+    const filterSignature = (window.app && typeof window.app.getSwipeFilterSignature === 'function')
+      ? window.app.getSwipeFilterSignature()
+      : '';
+
+    const excludedIds = this.getExcludedFoodIds();
+    const validCandidates = (foods || []).filter(f =>
+      f &&
+      this.isFoodValidForSwipe(f) &&
+      (!window.tasteManager || typeof window.tasteManager.isFoodAllowedByPreferences !== 'function' || window.tasteManager.isFoodAllowedByPreferences(f))
+    );
+    const unseenCandidates = validCandidates.filter(f => !excludedIds.has(String(f.id)));
+
+    if (unseenCandidates.length > 0) {
+      // Còn quán mới chưa quẹt -> nạp các quán chưa quẹt, KHÔNG lặp lại quán cũ
+      this.loadCards(foods, {
+        preserveOrder: true,
+        hasActiveFilters,
+        filterSignature,
+        includeSwiped: false
+      });
+      if (window.soundFX && window.soundFX.playPop) window.soundFX.playPop();
+      if (window.app && typeof window.app.showToast === 'function') {
+        window.app.showToast(`🔄 Đã nạp ${this.deck.length} quán mới chưa quẹt!`);
+      }
+    } else {
+      // Đã quẹt hết toàn bộ quán phù hợp -> xóa đánh dấu riêng nhóm quán này & xáo trộn vòng mới
+      const poolIds = new Set(validCandidates.map(f => String(f.id)));
+      if (Array.isArray(this.swipedIdsToday) && poolIds.size > 0) {
+        this.swipedIdsToday = this.swipedIdsToday.filter(id => !poolIds.has(String(id)));
+      }
+      if (Array.isArray(this.history) && poolIds.size > 0) {
+        this.history = this.history.filter(h => !h || !h.food || !poolIds.has(String(h.food.id)));
+      }
+      this.saveSwipeHistory();
+      this.loadCards(foods, {
+        preserveOrder: true,
+        hasActiveFilters,
+        filterSignature,
+        includeSwiped: true,
+        shuffle: true
+      });
+      if (window.soundFX && window.soundFX.playPop) window.soundFX.playPop();
+      if (window.app && typeof window.app.showToast === 'function') {
+        window.app.showToast(
+          this.deck.length > 0
+            ? '🔀 Đã xáo trộn danh sách quán cho vòng quẹt mới!'
+            : '🔍 Chưa có quán nào khớp bộ lọc hiện tại!'
+        );
+      }
     }
   }
 
@@ -832,6 +1046,31 @@ class TinderSwipeManager {
     this.updateShopeeButtonState(null);
     const container = this.getContainer();
     if (!container) return;
+
+    const isFilteredEmpty = Boolean(this._hasActiveFilters && (!this.deck || this.deck.length === 0));
+    if (isFilteredEmpty) {
+      container.innerHTML = `
+        <div class="h-full w-full flex flex-col items-center justify-center p-6 text-center bg-white rounded-[28px] border border-[#F0E6DD] shadow-sm">
+          <div class="w-20 h-20 bg-amber-50 rounded-full flex items-center justify-center text-3xl mb-4">
+            🔍
+          </div>
+          <h4 class="font-bold text-stone-800 text-lg">Không tìm thấy quán khớp bộ lọc</h4>
+          <p class="text-xs text-stone-500 mt-2 max-w-xs leading-relaxed">
+            Bộ lọc hiện tại (danh mục, đánh giá, ShopeeFood, bán kính hoặc từ khóa tìm kiếm) chưa có quán phù hợp để quẹt. Bạn có thể đặt lại bộ lọc để xem thêm gợi ý nhé!
+          </p>
+          <div class="flex flex-wrap justify-center gap-2 mt-5">
+            <button onclick="window.app && window.app.resetMoodFilters()" class="px-5 py-2.5 bg-gradient-to-r from-rose-500 to-amber-500 text-white rounded-full font-semibold text-xs shadow-md shadow-rose-200 hover:opacity-95 transition cursor-pointer">
+              🔄 Đặt lại bộ lọc
+            </button>
+            <button onclick="window.app && window.app.openMoodFilterModal()" class="px-4 py-2.5 bg-stone-100 text-stone-700 rounded-full font-semibold text-xs hover:bg-stone-200 transition cursor-pointer">
+              🎛️ Chỉnh bộ lọc
+            </button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
     container.innerHTML = `
       <div class="h-full w-full flex flex-col items-center justify-center p-6 text-center bg-white rounded-[28px] border border-[#F0E6DD] shadow-sm">
         <div class="w-20 h-20 bg-rose-50 rounded-full flex items-center justify-center text-3xl mb-4 animate-bounce">
@@ -943,11 +1182,15 @@ if (typeof window !== 'undefined') {
     if (!window.swipeManager) {
       window.swipeManager = new TinderSwipeManager('swipe-deck-container');
     }
-    const foods = (window.app && typeof window.app.getFoodsForCurrentMood === 'function')
-      ? window.app.getFoodsForCurrentMood()
-      : ((window.APP_DATA && window.APP_DATA.foods && window.APP_DATA.foods.length > 0)
-          ? window.APP_DATA.foods
-          : (typeof APP_DATA !== 'undefined' && APP_DATA.foods ? APP_DATA.foods : []));
+    if (window.app && typeof window.app.syncSwipeDeck === 'function') {
+      if (!window.swipeManager._hasLoadedOnce) {
+        window.app.syncSwipeDeck();
+      }
+      return;
+    }
+    const foods = (window.APP_DATA && window.APP_DATA.foods && window.APP_DATA.foods.length > 0)
+      ? window.APP_DATA.foods
+      : (typeof APP_DATA !== 'undefined' && APP_DATA.foods ? APP_DATA.foods : []);
     if (foods.length > 0 && window.swipeManager && (!window.swipeManager.deck || window.swipeManager.deck.length === 0)) {
       window.swipeManager.loadCards(foods);
     }

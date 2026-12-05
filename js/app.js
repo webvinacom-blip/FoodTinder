@@ -1333,6 +1333,7 @@ class FoodApp {
   }
 
   handleHomeSearch(val) {
+    const prevQuery = this.searchQuery || '';
     const text = (val || '').trim();
     this.searchQuery = text;
 
@@ -1348,10 +1349,11 @@ class FoodApp {
     if (dClear) dClear.classList.toggle('hidden', !text);
 
     // Nếu người dùng xóa trắng ô nhập khi đang có kết quả tìm kiếm thì tự động trả về gợi ý ban đầu
-    if (text.length === 0 && this.searchQuery) {
+    if (text.length === 0 && prevQuery) {
       this.searchQuery = '';
       this.feedLimit = 24;
       this.renderBentoAndFeed();
+      this.syncSwipeDeck();
     }
   }
 
@@ -1375,6 +1377,7 @@ class FoodApp {
     this.searchQuery = trimmed;
     this.feedLimit = 24;
     this.renderBentoAndFeed();
+    this.syncSwipeDeck();
 
     // Cuộn nhẹ tới danh sách kết quả món ăn
     const targetSection = document.getElementById('featured-card-container');
@@ -1399,6 +1402,7 @@ class FoodApp {
     if (dClear) dClear.classList.add('hidden');
 
     this.renderBentoAndFeed();
+    this.syncSwipeDeck();
   }
 
   buildFoodCardHtml(food, status, isLiked) {
@@ -1673,10 +1677,7 @@ class FoodApp {
     if (!window.swipeManager && typeof TinderSwipeManager !== 'undefined') {
       window.swipeManager = new TinderSwipeManager('swipe-deck-container');
     }
-    if (window.swipeManager) {
-      const moodFoods = this.getFoodsForCurrentMood();
-      window.swipeManager.loadCards(moodFoods.length > 0 ? moodFoods : (APP_DATA.foods || []));
-    }
+    this.syncSwipeDeck();
 
     // Init Reels
     if (window.reelsManager) {
@@ -1787,10 +1788,7 @@ class FoodApp {
     this.renderFoodGrid();
     this.renderNearbyGrid();
     this.updateBentoStats();
-    if (window.swipeManager) {
-      const moodFoods = this.getFoodsForCurrentMood();
-      window.swipeManager.loadCards(moodFoods.length > 0 ? moodFoods : (APP_DATA.foods || []));
-    }
+    this.syncSwipeDeck();
     if (window.tasteManager) {
       window.tasteManager.renderLocationRecommendations();
     }
@@ -2029,10 +2027,7 @@ class FoodApp {
       this.renderMiniMap();
       this.renderNearbyGrid();
 
-      if (window.swipeManager) {
-        const moodFoods = this.getFoodsForCurrentMood();
-        window.swipeManager.loadCards(moodFoods.length > 0 ? moodFoods : (APP_DATA.foods || []));
-      }
+      this.syncSwipeDeck();
 
       if (window.tasteManager && typeof window.tasteManager.renderLocationRecommendations === 'function') {
         window.tasteManager.renderLocationRecommendations();
@@ -2374,6 +2369,111 @@ class FoodApp {
     }
   }
 
+  hasActiveUserFilters() {
+    const f = this.moodFilter || {};
+    const hasSearch = Boolean(this.searchQuery && this.searchQuery.trim());
+    const hasCats = Array.isArray(f.selectedCategories) && f.selectedCategories.length > 0;
+    const hasRadius = Boolean(f.maxRadius && Number(f.maxRadius) > 0);
+    const hasComp = Boolean(f.companion && f.companion !== 'all');
+    const hasPrice = Boolean(f.priceTier && f.priceTier !== 'all');
+    return Boolean(hasSearch || hasCats || hasRadius || hasComp || hasPrice || f.shopeeOnly || f.highRatingOnly);
+  }
+
+  getSwipeFilterSignature() {
+    const f = this.moodFilter || {};
+    const cityId = (APP_DATA?.currentCity?.cityId || 'quynhon').toLowerCase();
+    const cats = Array.isArray(f.selectedCategories) ? [...f.selectedCategories].sort().join(',') : '';
+    const q = (this.searchQuery || '').trim().toLowerCase();
+    return [
+      cityId,
+      f.moodId || this.currentMood || '',
+      f.openOnly !== false ? 'open1' : 'open0',
+      f.shopeeOnly ? 'sf1' : 'sf0',
+      f.highRatingOnly ? 'hr1' : 'hr0',
+      Number(f.maxRadius) || 0,
+      cats,
+      f.companion || 'all',
+      f.priceTier || 'all',
+      q
+    ].join('|');
+  }
+
+  doesFoodMatchActiveFilters(food, now = new Date()) {
+    if (!food) return false;
+    const f = this.moodFilter || {};
+
+    // 1. Trạng thái mở cửa (Mặc định chỉ hiện quán đang mở)
+    if (f.openOnly !== false) {
+      const st = window.getRestaurantStatus ? window.getRestaurantStatus(food, now) : { isOpen: food.isCurrentlyOpen !== false };
+      if (!st || !st.isOpen || food.isCurrentlyOpen === false) return false;
+    }
+
+    // 2. Có ShopeeFood
+    if (f.shopeeOnly) {
+      const hasShopee = window.hasShopeeDelivery ? window.hasShopeeDelivery(food) : (food.isShopeeFood || food.hasShopeeDelivery === true);
+      if (!hasShopee) return false;
+    }
+
+    // 3. Quán đỉnh (>= 4.5★)
+    if (f.highRatingOnly) {
+      if ((Number(food.rating) || 0) < 4.5) return false;
+    }
+
+    // 4. Bán kính khoảng cách (km)
+    if (f.maxRadius && Number(f.maxRadius) > 0) {
+      if ((typeof food.distance === 'number' ? food.distance : 99) > Number(f.maxRadius)) return false;
+    }
+
+    // 5. Loại món (Categories)
+    const selectedCats = Array.isArray(f.selectedCategories) ? f.selectedCategories : [];
+    if (selectedCats.length > 0 && typeof matchCategories === 'function') {
+      if (!matchCategories(food, selectedCats)) return false;
+    }
+
+    // 6. Đi ăn cùng ai (Companion)
+    if (f.companion && f.companion !== 'all' && typeof matchFoodCompanion === 'function') {
+      if (!matchFoodCompanion(food, f.companion)) return false;
+    }
+
+    // 7. Mức giá (Price tier)
+    if (f.priceTier && f.priceTier !== 'all') {
+      const pMin = Number(food.priceMin) || 0;
+      const pMax = Number(food.priceMax) || pMin;
+      if (f.priceTier === 'low' && pMax > 50000) return false;
+      if (f.priceTier === 'mid' && (pMax < 35000 || pMin > 120000)) return false;
+      if (f.priceTier === 'high' && pMax < 100000) return false;
+    }
+
+    // 8. Từ khóa tìm kiếm
+    const q = (this.searchQuery || '').trim().toLowerCase();
+    if (q) {
+      if (!food._normSearchText && typeof prepareFoodForFastIndex === 'function') {
+        prepareFoodForFastIndex(food);
+      }
+      const normQ = (typeof window !== 'undefined' && typeof window.stripVietnameseAccents === 'function')
+        ? window.stripVietnameseAccents(q).toLowerCase()
+        : q;
+      const hitRaw = food._rawSearchText
+        ? food._rawSearchText.includes(q)
+        : `${food.name || ''} ${food.restaurant || ''} ${food.address || ''}`.toLowerCase().includes(q);
+      const hitNorm = normQ && food._normSearchText && food._normSearchText.includes(normQ);
+      if (!hitRaw && !hitNorm) return false;
+    }
+
+    return true;
+  }
+
+  syncSwipeDeck(options = {}) {
+    if (!window.swipeManager || typeof window.swipeManager.loadCards !== 'function') return;
+    const foods = this.getFoodsForCurrentMood();
+    window.swipeManager.loadCards(foods, {
+      preserveOrder: true,
+      hasActiveFilters: this.hasActiveUserFilters(),
+      filterSignature: this.getSwipeFilterSignature(),
+      ...options
+    });
+  }
+
   getFoodsForCurrentMood() {
     const curCityId = APP_DATA?.currentCity?.cityId;
     const curCityName = APP_DATA?.currentCity?.name;
@@ -2397,50 +2497,49 @@ class FoodApp {
       });
       if (cityPool.length > 0) pool = cityPool;
     }
-    const moodId = this.currentMood;
+    const moodId = this.moodFilter?.moodId || this.currentMood;
     const now = new Date();
     const weather = APP_DATA?.currentCity?.weather;
+    const hasSearch = Boolean(this.searchQuery && this.searchQuery.trim());
+    const hasStrictUserFilters = this.hasActiveUserFilters();
 
-    // Lọc theo điều kiện tâm trạng thông minh
-    let matchedMood = pool.filter(food => this.doesFoodMatchMood(food, moodId));
-
-    // Lọc bỏ quán đóng cửa vĩnh viễn, quán ảo, vi phạm nghiêm ngặt chế độ ăn, hoặc quán chưa mở cửa
-    const qualityFoods = matchedMood.filter(food => {
+    // 1. Lọc chất lượng cơ bản + chế độ ăn kiêng + toàn bộ bộ lọc đang bật (ShopeeFood, Rating, Bán kính, Loại món, Mở cửa, Tìm kiếm)
+    const eligiblePool = pool.filter(food => {
       if (!food) return false;
-      if (typeof window.isPermanentlyClosedRestaurant === 'function' && window.isPermanentlyClosedRestaurant(food)) return false;
+      if (food.mapVerified === false || food.isGoogleMapValid === false || food.hasValidMap === false || food.unreliableLocation === true || food.isLocationUnverified === true) return false;
+      if (food.isPermanentlyClosed === true || (typeof window.isPermanentlyClosedRestaurant === 'function' && window.isPermanentlyClosedRestaurant(food))) return false;
       if (typeof window.isValidQualityFood === 'function' && !window.isValidQualityFood(food)) return false;
       if (window.tasteManager && typeof window.tasteManager.isFoodAllowedByPreferences === 'function' && !window.tasteManager.isFoodAllowedByPreferences(food)) return false;
-      const status = window.getRestaurantStatus ? window.getRestaurantStatus(food, now) : { isOpen: true };
-      if (!status || !status.isOpen) return false;
+      if (!this.doesFoodMatchActiveFilters(food, now)) return false;
       return true;
     });
 
-    if (qualityFoods.length > 0) {
-      matchedMood = qualityFoods;
-    }
+    // 2. Lọc thêm theo tâm trạng (khi đang gõ từ khóa tìm kiếm thì ưu tiên kết quả khớp từ khóa)
+    let matchedMood = hasSearch
+      ? eligiblePool
+      : eligiblePool.filter(food => this.doesFoodMatchMood(food, moodId));
 
-    // Fallback Logic: Khi kết quả trả về < 10 món, tự động nới lỏng để luồng quẹt thẻ luôn mượt mà (vẫn chỉ giữ quán đang mở)
+    // 3. Fallback nới lỏng tâm trạng khi < 10 món nhưng VẪN GIỮ NGUYÊN toàn bộ bộ lọc người dùng đang bật
     const isZenMood = (moodId === 'zen' || moodId === 'thanh_tinh');
-    if (isZenMood) {
+    if (isZenMood && !hasSearch) {
       // Đối với Thanh Tịnh: Tuyệt đối KHÔNG nới lỏng sang quán nước hoặc quán mặn
-      if (matchedMood.length < 10) {
-        const allZenFoods = pool.filter(f => this.doesFoodMatchMood(f, moodId));
+      if (matchedMood.length < 10 && !hasStrictUserFilters) {
+        const allZenFoods = pool.filter(f =>
+          f &&
+          this.doesFoodMatchMood(f, moodId) &&
+          this.doesFoodMatchActiveFilters(f, now) &&
+          (typeof window.isValidQualityFood !== 'function' || window.isValidQualityFood(f))
+        );
         const matchedIds = new Set(matchedMood.map(f => f.id));
         const remainingZen = allZenFoods.filter(f => !matchedIds.has(f.id));
         matchedMood = matchedMood.concat(remainingZen.slice(0, 20 - matchedMood.length));
       }
-    } else if (matchedMood.length < 10) {
+    } else if (!hasSearch && matchedMood.length < 10) {
       const matrix = window.MOOD_ATTRIBUTE_MATRIX || {};
       const weights = matrix[moodId] || {};
       const matchedIds = new Set(matchedMood.map(f => f.id));
-      const candidates = pool.filter(f => {
-        if (!f || matchedIds.has(f.id)) return false;
-        if (typeof window.isPermanentlyClosedRestaurant === 'function' && window.isPermanentlyClosedRestaurant(f)) return false;
-        if (typeof window.isValidQualityFood === 'function' && !window.isValidQualityFood(f)) return false;
-        const status = window.getRestaurantStatus ? window.getRestaurantStatus(f, now) : { isOpen: true };
-        if (!status || !status.isOpen) return false;
-        return true;
-      });
+      // Chỉ lấy thêm từ eligiblePool để KHÔNG BAO GIỜ phá vỡ bộ lọc người dùng đang bật
+      const candidates = eligiblePool.filter(f => !matchedIds.has(f.id));
       candidates.sort((a, b) => {
         const scoreA = (a.attributes || []).reduce((sum, at) => sum + (weights[at] || 0), 0);
         const scoreB = (b.attributes || []).reduce((sum, at) => sum + (weights[at] || 0), 0);
@@ -2837,6 +2936,7 @@ class FoodApp {
     }
     this.renderSidebarOverview();
     this.renderBentoAndFeed();
+    this.syncSwipeDeck();
   }
 
   renderMiniMap() {
@@ -3166,6 +3266,7 @@ class FoodApp {
     }
     this.renderCombinedQuickChips();
     this.renderBentoAndFeed();
+    this.syncSwipeDeck();
   }
 
   getActiveFiltersCount() {
@@ -3530,15 +3631,14 @@ class FoodApp {
       this.currentMood = this.moodFilter.moodId;
       APP_DATA.currentMoodId = this.moodFilter.moodId;
       this.renderMoodSelector();
-      if (window.swipeManager) {
-        window.swipeManager.loadCards(this.getFoodsForCurrentMood());
-      }
     }
 
     this.feedLimit = 24;
     this.closeMoodFilterModal();
     this.renderQuickCategoryChips();
+    this.renderSidebarOverview();
     this.renderBentoAndFeed();
+    this.syncSwipeDeck();
     this.showToast('Đã áp dụng bộ lọc tùy chỉnh!');
 
     // Kiểm tra Database: nếu location/khu vực chưa có quán thì cào ShopeeFood và lưu Database
@@ -3562,8 +3662,12 @@ class FoodApp {
     this.feedLimit = 24;
     const sInput = document.getElementById('home-food-search');
     if (sInput) sInput.value = '';
+    const dInput = document.getElementById('home-food-search-desktop');
+    if (dInput) dInput.value = '';
     const clearBtn = document.getElementById('home-search-clear-btn');
     if (clearBtn) clearBtn.classList.add('hidden');
+    const dClearBtn = document.getElementById('home-search-clear-btn-desktop');
+    if (dClearBtn) dClearBtn.classList.add('hidden');
     this.moodFilter = {
       moodId: this.currentMood,
       selectedCategories: [],
@@ -3590,7 +3694,9 @@ class FoodApp {
       this.renderMoodFilterModal();
     }
     this.renderQuickCategoryChips();
+    this.renderSidebarOverview();
     this.renderBentoAndFeed();
+    this.syncSwipeDeck();
     this.showToast('Đã đặt lại bộ lọc!');
   }
 
@@ -4275,10 +4381,8 @@ class FoodApp {
       this.renderFoodGrid();
       this.updateBentoStats();
 
-      // Reload Swipe deck with items matching this mood
-      if (window.swipeManager) {
-        window.swipeManager.loadCards(this.getFoodsForCurrentMood());
-      }
+      // Reload Swipe deck with items matching this mood & active filters
+      this.syncSwipeDeck();
 
       // Refresh location & taste recommendations with new mood weighting
       if (window.tasteManager) {
@@ -4294,10 +4398,7 @@ class FoodApp {
     if (window.tasteManager && typeof window.tasteManager.applyTastePreferences === 'function') {
       window.tasteManager.applyTastePreferences(prefs);
     }
-    const moodFoods = this.getFoodsForCurrentMood();
-    if (window.swipeManager) {
-      window.swipeManager.loadCards(moodFoods.length > 0 ? moodFoods : (APP_DATA.foods || []));
-    }
+    this.syncSwipeDeck();
     this.renderBentoAndFeed();
     this.renderFoodGrid();
   }
@@ -4369,11 +4470,18 @@ class FoodApp {
       }
       if (window.swipeManager) {
         const curCityId = (APP_DATA?.currentCity?.cityId || 'quynhon').toLowerCase();
-        const deckHasCity = window.swipeManager.deck && window.swipeManager.deck.some(f => (f.cityId || 'quynhon').toLowerCase() === curCityId);
-        if (!window.swipeManager.deck || window.swipeManager.deck.length === 0 || window.swipeManager.currentIndex >= window.swipeManager.deck.length || !deckHasCity) {
-          const foods = this.getFoodsForCurrentMood();
-          window.swipeManager.loadCards(foods.length > 0 ? foods : (APP_DATA.foods || []));
+        const expectedSig = this.getSwipeFilterSignature();
+        const sigChanged = window.swipeManager._lastFilterSignature !== expectedSig;
+        const hasDeckItems = Array.isArray(window.swipeManager.deck) && window.swipeManager.deck.length > 0;
+        const deckHasCity = hasDeckItems && window.swipeManager.deck.some(f => (f.cityId || 'quynhon').toLowerCase() === curCityId);
+        const needsInitialLoad = !window.swipeManager._hasLoadedOnce || (!hasDeckItems && !this.hasActiveUserFilters());
+
+        if (sigChanged || needsInitialLoad || (hasDeckItems && !deckHasCity)) {
+          this.syncSwipeDeck();
         } else {
+          if (typeof window.swipeManager.pruneUpcomingExcludedCards === 'function') {
+            window.swipeManager.pruneUpcomingExcludedCards();
+          }
           window.swipeManager.render();
         }
       }
@@ -6445,11 +6553,8 @@ class FoodApp {
       window.tasteManager.renderLocationRecommendations();
     }
 
-    // Luôn nạp lại bộ thẻ quẹt theo thành phố mới
-    if (window.swipeManager) {
-      const moodFoods = this.getFoodsForCurrentMood();
-      window.swipeManager.loadCards(moodFoods.length > 0 ? moodFoods : (APP_DATA.foods || []));
-    }
+    // Luôn nạp lại bộ thẻ quẹt theo thành phố mới & giữ nguyên bộ lọc đang chọn
+    this.syncSwipeDeck();
 
     if (window.mapManager && window.mapManager.map) {
       window.mapManager.map.setView([lat, lng], 14);
