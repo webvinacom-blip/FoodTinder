@@ -1216,20 +1216,20 @@
       </div>
     </div>
 
-    <!-- Actions: Dẫn đường đúng quán đã chọn bằng hàm buildGoogleMapsDirectionsUrl duy nhất -->
+    <!-- Actions: Dẫn đường đúng quán đã chọn bằng hàm buildGoogleMapsUrl chuẩn hóa -->
     <div class="space-y-2">
-      <!-- Nút dẫn đường duy nhất tới quán đã chọn -->
-      <button id="gmaps-modal-confirm-btn"
-        class="w-full py-3 px-4 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-xl font-black text-xs sm:text-sm shadow-md shadow-emerald-200 transition active:scale-95 cursor-pointer flex items-center justify-center gap-2">
+      <!-- Nút dẫn đường duy nhất tới quán đã chọn (thẻ <a> target="_blank" rel="noopener noreferrer" mở tin cậy cả Web & Mobile) -->
+      <a id="gmaps-modal-confirm-btn" href="#" target="_blank" rel="noopener noreferrer"
+        class="w-full py-3 px-4 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white rounded-xl font-black text-xs sm:text-sm shadow-md shadow-emerald-200 transition active:scale-95 cursor-pointer flex items-center justify-center gap-2 no-underline">
         <svg class="w-4 h-4 text-white shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
         <span>Dẫn đường Google Maps</span>
-      </button>
+      </a>
 
       <!-- Nút phụ: Xem thông tin quán trên Google Maps -->
-      <button id="gmaps-modal-search-btn"
-        class="w-full py-2 px-3 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5" title="Xem hồ sơ và đánh giá quán trên Google Maps">
+      <a id="gmaps-modal-search-btn" href="#" target="_blank" rel="noopener noreferrer"
+        class="w-full py-2 px-3 bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5 no-underline" title="Xem hồ sơ và đánh giá quán trên Google Maps">
         <span>📍 Xem thông tin quán trên Google Maps</span>
-      </button>
+      </a>
 
       <!-- Đóng -->
       <button onclick="window.app.closeGoogleMapsModal()"
@@ -1317,7 +1317,7 @@
 </div>
 
 <!-- ══════════════════════════════════════════
-     AUTH MODAL: ĐĂNG NHẬP BẰNG SOCIAL (GOOGLE, FACEBOOK, APPLE)
+     AUTH MODAL: ĐĂNG NHẬP BẰNG GOOGLE
 ══════════════════════════════════════════ -->
 <div id="auth-modal" class="modal-backdrop hidden" style="align-items:center;" onclick="if(event.target === this) window.authManager.closeLoginModal()">
   <div class="modal-sheet bg-white rounded-3xl p-0 shadow-2xl border border-stone-200 w-full max-w-md mx-3 sm:mx-4 overflow-hidden flex flex-col">
@@ -1331,7 +1331,7 @@
           </div>
           <div>
             <h3 class="font-black text-base tracking-wide">Đăng Nhập FoodFinder</h3>
-            <p class="text-xs text-rose-100">Đăng nhập nhanh với Google, Facebook, Apple</p>
+            <p class="text-xs text-rose-100">Đăng nhập nhanh bằng tài khoản Google</p>
           </div>
         </div>
         <button onclick="window.authManager.closeLoginModal()" class="w-8 h-8 rounded-full bg-black/20 hover:bg-black/35 text-white flex items-center justify-center transition text-sm cursor-pointer">
@@ -1342,11 +1342,11 @@
 
     <!-- Modal Content -->
     <div class="p-5 overflow-y-auto max-h-[75vh] space-y-4">
-      <!-- ĐĂNG NHẬP BẰNG TÀI KHOẢN MẠNG XÃ HỘI (GOOGLE, FACEBOOK, APPLE) -->
+      <!-- ĐĂNG NHẬP BẰNG TÀI KHOẢN GOOGLE -->
       <div class="space-y-3">
         <div class="text-center mb-1">
-          <p class="text-xs font-extrabold text-stone-800">Chọn tài khoản liên kết để đăng nhập</p>
-          <p class="text-[11px] text-stone-400 mt-0.5">Liên kết trực tiếp đến trang đăng nhập tương ứng</p>
+          <p class="text-xs font-extrabold text-stone-800">Đăng nhập bằng tài khoản Google</p>
+          <p class="text-[11px] text-stone-400 mt-0.5">Đồng bộ món yêu thích, gu ẩm thực và danh hiệu của bạn</p>
         </div>
 
         <!-- Inline Error Alert Banner (hidden by default) -->
@@ -1356,9 +1356,9 @@
           <button type="button" onclick="window.authManager && window.authManager.clearAuthError()" class="shrink-0 text-rose-400 hover:text-rose-600 font-bold text-xs leading-none cursor-pointer" title="Đóng thông báo">✕</button>
         </div>
 
-        <!-- 1. Google Button -->
-        <button id="btn-login-google" type="button" onclick="window.authManager.loginWithSocial('google')"
-          class="w-full py-3 px-4 rounded-2xl border-2 border-stone-200 hover:border-rose-400 bg-white hover:bg-stone-50 active:scale-[0.98] transition shadow-xs flex items-center justify-between group cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
+        <!-- Google Button -->
+        <button id="btn-login-google" type="button" onclick="window.authManager.loginWithGoogle()"
+          class="w-full py-3.5 px-4 rounded-2xl border-2 border-stone-200 hover:border-rose-400 bg-white hover:bg-stone-50 active:scale-[0.98] transition shadow-xs flex items-center justify-between group cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
           <div class="flex items-center gap-3">
             <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
@@ -1368,40 +1368,10 @@
             </svg>
             <div class="text-left">
               <div class="text-xs sm:text-sm font-extrabold text-stone-800 group-hover:text-rose-600 transition">Tiếp tục với Google</div>
-              <div class="text-[10px] text-stone-400">Đăng nhập tài khoản Google của bạn</div>
+              <div class="text-[10px] text-stone-400">Đăng nhập bằng tài khoản Google của bạn</div>
             </div>
           </div>
           <span data-auth-arrow class="text-stone-400 group-hover:text-rose-500 font-bold text-sm transition">➔</span>
-        </button>
-
-        <!-- 2. Facebook Button -->
-        <button id="btn-login-facebook" type="button" onclick="window.authManager.loginWithSocial('facebook')"
-          class="w-full py-3 px-4 rounded-2xl bg-[#1877F2] hover:bg-[#166fe5] active:scale-[0.98] text-white transition shadow-sm flex items-center justify-between group cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
-          <div class="flex items-center gap-3">
-            <svg class="w-5 h-5 fill-current shrink-0 text-white" viewBox="0 0 24 24">
-              <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-            </svg>
-            <div class="text-left">
-              <div class="text-xs sm:text-sm font-extrabold text-white">Tiếp tục với Facebook</div>
-              <div class="text-[10px] text-blue-100">Đăng nhập tài khoản Facebook</div>
-            </div>
-          </div>
-          <span data-auth-arrow class="text-blue-200 group-hover:text-white font-bold text-sm transition">➔</span>
-        </button>
-
-        <!-- 3. Apple Button -->
-        <button id="btn-login-apple" type="button" onclick="window.authManager.loginWithSocial('apple')"
-          class="w-full py-3 px-4 rounded-2xl bg-black hover:bg-stone-900 active:scale-[0.98] text-white transition shadow-sm flex items-center justify-between group cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed">
-          <div class="flex items-center gap-3">
-            <svg class="w-5 h-5 fill-current shrink-0 text-white" viewBox="0 0 24 24">
-              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.61-.75 1.04-1.8 1.01-2.87-.96.04-2.11.64-2.77 1.41-.57.65-1.07 1.73-.93 2.76 1.07.08 2.11-.57 2.69-1.3z"/>
-            </svg>
-            <div class="text-left">
-              <div class="text-xs sm:text-sm font-extrabold text-white">Tiếp tục với Apple</div>
-              <div class="text-[10px] text-stone-300">Đăng nhập bằng Apple ID</div>
-            </div>
-          </div>
-          <span data-auth-arrow class="text-stone-300 group-hover:text-white font-bold text-sm transition">➔</span>
         </button>
       </div>
 
@@ -1410,7 +1380,7 @@
 </div>
 
 <!-- ══════════════════════════════════════════
-     SOCIAL OAUTH CONFIRM MODAL (XÁC NHẬN ĐĂNG NHẬP GOOGLE / FACEBOOK / APPLE)
+     SOCIAL OAUTH CONFIRM MODAL (XÁC NHẬN ĐĂNG NHẬP GOOGLE)
 ══════════════════════════════════════════ -->
 <div id="social-oauth-modal" class="modal-backdrop hidden" style="align-items:center; z-index:260;" onclick="if(event.target === this) window.authManager.closeSocialConfirmModal()">
   <div class="bg-white rounded-3xl p-6 shadow-2xl border border-stone-200 w-full max-w-sm mx-4 text-center space-y-4 animate-scaleIn">
@@ -1761,7 +1731,7 @@
     <!-- Footer Actions -->
     <div class="p-3.5 sm:p-4 bg-stone-50 border-t border-stone-200/90 flex items-center justify-between gap-3 shrink-0">
       <button onclick="window.app.closeTodayMoodModal()" class="py-2.5 px-4 rounded-xl text-stone-500 hover:text-stone-800 hover:bg-stone-200/60 text-xs font-bold transition cursor-pointer">
-        Để lúc khác
+        Giữ nguyên / Để lúc khác
       </button>
       <div class="text-[11px] font-bold text-stone-500 flex items-center gap-1.5">
         <span>💡 Bạn có thể đổi tâm trạng bất kỳ lúc nào</span>
@@ -1812,17 +1782,17 @@
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics-compat.js"></script>
 
 <script src="js/crawler.js?v=3.8.7"></script>
-<script src="js/data.js?v=3.8.6"></script>
+<script src="js/data.js?v=3.8.12"></script>
 <script src="js/audio.js?v=3.8.3"></script>
 <script src="js/taste.js?v=3.8.3"></script>
 <script src="js/swipe.js?v=3.8.7"></script>
 <script src="js/map.js?v=3.8.3"></script>
 <script src="js/reels.js?v=3.8.3"></script>
 <script src="js/chat.js?v=3.8.3"></script>
-<script src="js/auth.js?v=3.8.6"></script>
+<script src="js/auth.js?v=3.8.9"></script>
 <script src="js/data-loader.js?v=3.8.3"></script>
 <script src="js/grocery.js?v=3.8.5"></script>
-<script src="js/app.js?v=3.8.7"></script>
+<script src="js/app.js?v=3.8.12"></script>
 
 <script>
 // ── Tab switcher for web-app layout ──

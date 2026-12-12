@@ -1657,6 +1657,29 @@ class FoodApp {
       APP_DATA.foods.forEach(f => prepareFoodForFastIndex(f));
     }
 
+    // Khôi phục ngay tâm trạng đã lưu từ localStorage cache trước khi render lần đầu (0 lượt đọc/ghi Firebase)
+    try {
+      let cachedMoodId = null;
+      if (window.authManager && typeof window.authManager.getCachedProfileForCurrentUser === 'function') {
+        const cachedProfile = window.authManager.getCachedProfileForCurrentUser();
+        if (cachedProfile && cachedProfile.currentMood) {
+          cachedMoodId = cachedProfile.currentMood;
+        }
+      }
+      if (!cachedMoodId) {
+        const guestRaw = localStorage.getItem('foodfinder_guest_mood_state');
+        if (guestRaw) {
+          const guestObj = JSON.parse(guestRaw);
+          if (guestObj && guestObj.currentMood) cachedMoodId = guestObj.currentMood;
+        }
+      }
+      if (cachedMoodId && Array.isArray(APP_DATA.moods) && APP_DATA.moods.some(m => m.id === cachedMoodId)) {
+        this.currentMood = cachedMoodId;
+        APP_DATA.currentMoodId = cachedMoodId;
+        if (this.moodFilter) this.moodFilter.moodId = cachedMoodId;
+      }
+    } catch (e) {}
+
     // Initialize components
     this.renderHeader();
     this.renderMoodSelector();
@@ -1726,18 +1749,28 @@ class FoodApp {
       setTimeout(() => this.checkDeeplinkInvite(), 300);
     }
 
-    // Luôn hỏi tâm trạng của user khi vào app để suggest đúng món theo tâm trạng
-    setTimeout(() => {
-      const onboardingModal = document.getElementById('taste-onboarding-modal');
-      const authModal = document.getElementById('auth-modal');
-      const isSurveyOpen = onboardingModal && !onboardingModal.classList.contains('hidden');
-      const isAuthOpen = authModal && !authModal.classList.contains('hidden');
-      const hasAskedThisSession = sessionStorage.getItem('foodtinder_session_mood_asked');
-
-      if (!isSurveyOpen && !isAuthOpen && !hasAskedThisSession) {
-        this.openTodayMoodModal();
+    // Phân nhánh sau đăng nhập / khi reload trang:
+    // - Lần đầu chưa hoàn tất sở thích -> mở khảo sát Gu
+    // - Đã có Gu -> mở hỏi tâm trạng hôm nay nếu sang ngày mới (nếu đã chọn trong ngày thì giữ nguyên, không làm phiền)
+    setTimeout(async () => {
+      if (window.authManager && typeof window.authManager.runPostAuthFlow === 'function') {
+        if (window.authManager._redirectCheckPromise) {
+          try {
+            await window.authManager._redirectCheckPromise;
+          } catch (e) {}
+        }
+        await window.authManager.runPostAuthFlow({ trigger: 'reload', forceRemote: false });
+      } else {
+        const onboardingModal = document.getElementById('taste-onboarding-modal');
+        const authModal = document.getElementById('auth-modal');
+        const isSurveyOpen = onboardingModal && !onboardingModal.classList.contains('hidden');
+        const isAuthOpen = authModal && !authModal.classList.contains('hidden');
+        const hasAskedThisSession = sessionStorage.getItem('foodtinder_session_mood_asked');
+        if (!isSurveyOpen && !isAuthOpen && !hasAskedThisSession) {
+          this.openTodayMoodModal();
+        }
       }
-    }, 1200);
+    }, 600);
   }
 
   /**
@@ -1916,7 +1949,8 @@ class FoodApp {
 
     APP_DATA.homeLocation = {
       lat: Number(lat),
-      lng: Number(lng)
+      lng: Number(lng),
+      isGps: Boolean(result.isGps)
     };
 
     // If matched location has specialties, ensure they are registered in APP_DATA.foods
@@ -3325,10 +3359,13 @@ class FoodApp {
   }
 
   // Đóng modal hỏi tâm trạng hôm nay
-  closeTodayMoodModal() {
+  closeTodayMoodModal(options = {}) {
     const modal = document.getElementById('today-mood-modal');
     if (!modal) return;
     sessionStorage.setItem('foodtinder_session_mood_asked', 'true');
+    if (!options.fromSelection && window.authManager && typeof window.authManager.markMoodPromptDismissedToday === 'function') {
+      window.authManager.markMoodPromptDismissedToday();
+    }
     const sheet = modal.querySelector('.modal-sheet');
     if (sheet) sheet.classList.add('scale-95', 'opacity-0');
     setTimeout(() => {
@@ -3366,11 +3403,11 @@ class FoodApp {
     }).join('');
   }
 
-  // Chọn tâm trạng hôm nay và kích hoạt gợi ý món chuẩn Gu
+  // Chọn tâm trạng hôm nay và kích hoạt gợi ý món chuẩn Gu (ghi 1 lần vào users/{uid})
   selectTodayMood(moodId) {
     sessionStorage.setItem('foodtinder_session_mood_asked', 'true');
-    this.setMood(moodId);
-    this.closeTodayMoodModal();
+    this.setMood(moodId, { markPromptedToday: true, suppressToast: true });
+    this.closeTodayMoodModal({ fromSelection: true });
     const moodObj = APP_DATA.moods?.find(m => m.id === moodId);
     const moodName = moodObj ? moodObj.label : 'Mới';
     if (window.soundFX && window.soundFX.playMatch) window.soundFX.playMatch();
@@ -3531,6 +3568,9 @@ class FoodApp {
         return false;
       }
       if (typeof window.isValidQualityFood === 'function' && !window.isValidQualityFood(food)) {
+        return false;
+      }
+      if (window.tasteManager && typeof window.tasteManager.isFoodAllowedByPreferences === 'function' && !window.tasteManager.isFoodAllowedByPreferences(food)) {
         return false;
       }
 
@@ -3805,6 +3845,9 @@ class FoodApp {
       if (typeof window.isValidQualityFood === 'function' && !window.isValidQualityFood(food)) {
         return false;
       }
+      if (!hasSearch && window.tasteManager && typeof window.tasteManager.isFoodAllowedByPreferences === 'function' && !window.tasteManager.isFoodAllowedByPreferences(food)) {
+        return false;
+      }
 
       // 2. Trạng thái quán mở cửa (Mặc định ẩn quán ngoài giờ phục vụ)
       if (this.moodFilter?.openOnly !== false) {
@@ -3904,8 +3947,9 @@ class FoodApp {
           if (f.mapVerified === false || f.isGoogleMapValid === false || f.hasValidMap === false || f.unreliableLocation === true || f.isLocationUnverified === true) return false;
           if (f.isPermanentlyClosed === true || (typeof window.isPermanentlyClosedRestaurant === 'function' && window.isPermanentlyClosedRestaurant(f))) return false;
           if (typeof window.isValidQualityFood === 'function' && !window.isValidQualityFood(f)) return false;
+          if (window.tasteManager && typeof window.tasteManager.isFoodAllowedByPreferences === 'function' && !window.tasteManager.isFoodAllowedByPreferences(f)) return false;
           if (this.moodFilter?.openOnly !== false) {
-            const st = window.getRestaurantStatus ? window.getRestaurantStatus(food, now) : { isOpen: f.isCurrentlyOpen !== false };
+            const st = window.getRestaurantStatus ? window.getRestaurantStatus(f, now) : { isOpen: f.isCurrentlyOpen !== false };
             if (!st || !st.isOpen || f.isCurrentlyOpen === false) return false;
           }
           return true;
@@ -4347,8 +4391,35 @@ class FoodApp {
     }).join('');
   }
 
-  setMood(moodId) {
-    window.soundFX && window.soundFX.playPop();
+  // Khôi phục tâm trạng đã lưu một cách im lặng khi tải trang / đồng bộ hồ sơ (0 lượt ghi Firebase)
+  restoreMoodSilently(moodId) {
+    if (!moodId || !Array.isArray(APP_DATA.moods) || !APP_DATA.moods.some(m => m.id === moodId)) return;
+    if (this.currentMood === moodId && (!this.moodFilter || this.moodFilter.moodId === moodId)) return;
+    this.currentMood = moodId;
+    APP_DATA.currentMoodId = moodId;
+    this.feedLimit = 24;
+    if (this.moodFilter) {
+      this.moodFilter.moodId = moodId;
+    }
+    const moodIndex = APP_DATA.moods.findIndex(m => m.id === moodId);
+    if (moodIndex >= 6) {
+      this.isMoodsExpanded = true;
+    }
+    this.renderMoodSelector();
+    this.renderHeader();
+    this.renderBentoAndFeed();
+    this.renderFoodGrid();
+    this.updateBentoStats();
+    this.syncSwipeDeck();
+    if (window.tasteManager && typeof window.tasteManager.renderLocationRecommendations === 'function') {
+      window.tasteManager.renderLocationRecommendations();
+    }
+  }
+
+  setMood(moodId, options = {}) {
+    if (!options.silent) {
+      window.soundFX && window.soundFX.playPop();
+    }
     this.currentMood = moodId;
     APP_DATA.currentMoodId = moodId;
     this.feedLimit = 24;
@@ -4360,6 +4431,11 @@ class FoodApp {
     const moodIndex = APP_DATA.moods.findIndex(m => m.id === moodId);
     if (moodIndex >= 6) {
       this.isMoodsExpanded = true;
+    }
+
+    // Ghi tâm trạng mới vào cache localStorage & 1 lần Firestore (merge: true) khi người dùng chủ động đổi
+    if (!options.silent && window.authManager && typeof window.authManager.saveCurrentMood === 'function') {
+      window.authManager.saveCurrentMood(moodId, { markPromptedToday: options.markPromptedToday !== false });
     }
 
     // Lớp 3: Phản hồi thị giác tức thì (< 5ms) cho thanh chọn tâm trạng & Header
@@ -4390,7 +4466,9 @@ class FoodApp {
       }
     }, 45);
 
-    this.showToast(`Đã chọn tâm trạng: ${APP_DATA.moods.find(m => m.id === moodId)?.label}`);
+    if (!options.silent && !options.suppressToast) {
+      this.showToast(`Đã chọn tâm trạng: ${APP_DATA.moods.find(m => m.id === moodId)?.label}`);
+    }
   }
 
   // Áp dụng Gu khẩu vị mới từ khảo sát vào toàn bộ ứng dụng
@@ -5982,97 +6060,157 @@ class FoodApp {
    * Nếu tọa độ sai/lệch vùng, không đè tọa độ sai mà ưu tiên chuỗi địa chỉ đã chuẩn hóa.
    */
   /**
-   * Bước 1: Dùng một hàm tạo link dẫn đường duy nhất (buildGoogleMapsDirectionsUrl(store, origin))
-   * Luôn nhận trực tiếp object store hiện tại (không lấy từ biến cũ/state lệch).
-   * Chuẩn hóa chuỗi đích đến theo dạng: ${cleanStoreName}, ${cleanAddress}, Quy Nhơn (ví dụ Highlands Coffee, 234 Xuân Diệu, P. Trần Phú, Quy Nhơn)
-   * 
-   * Bước 2: Kiểm tra tọa độ trước khi dùng làm destination
-   * Chỉ dùng lat,lng làm destination khi tọa độ thực sự được xác thực khớp đúng địa chỉ của quán và nằm trong phạm vi Quy Nhơn.
-   * Nếu tọa độ chỉ là tọa độ ước lượng/mặc định hoặc không khớp địa chỉ trên bản đồ, hãy ưu tiên chuỗi địa chỉ đã chuẩn hóa (destination=${encodeURIComponent(fullAddress)})
+   * Chuẩn hóa URL Google Maps an toàn:
+   * - Ưu tiên tìm đúng địa chỉ văn bản hiển thị trên thẻ quán (`store.address`):
+   *   https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${address}, Quy Nhơn`)} (không lặp "Quy Nhơn")
+   * - Chỉ dùng tọa độ (lat, lng) khi không có địa chỉ rõ ràng nhưng có tọa độ hợp lệ:
+   *   https://www.google.com/maps/dir/?api=1&destination=${lat},${lng} (+ &origin=... nếu có userLocation)
    */
-  buildGoogleMapsDirectionsUrl(store, origin = null) {
-    if (typeof window.buildGoogleMapsDirectionsUrl === 'function') {
-      return window.buildGoogleMapsDirectionsUrl(store, origin);
+  buildGoogleMapsAddressQuery(store) {
+    if (!store || typeof store !== 'object') return '';
+    const storeName = String(store.restaurant || store.name || '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    let storeAddress = String(store.address || '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').replace(/^[,\s]+|[,\s]+$/g, '').trim();
+    if (!storeAddress) return storeName;
+
+    storeAddress = storeAddress.replace(/qui\s*nhơn/gi, 'Quy Nhơn');
+    const hasCity = /(?:quy\s*nhơn|bình\s*định|hà\s*nội|hồ\s*chí\s*minh|sài\s*gòn|đà\s*nẵng|nha\s*trang|đà\s*lạt|huế)/i.test(storeAddress);
+    if (!hasCity) {
+      const cityId = String(store.cityId || 'quynhon').toLowerCase();
+      let citySuffix = 'Quy Nhơn';
+      if (cityId === 'hanoi') citySuffix = 'Hà Nội';
+      else if (cityId === 'saigon' || cityId === 'hcm') citySuffix = 'TP. Hồ Chí Minh';
+      else if (cityId === 'danang') citySuffix = 'Đà Nẵng';
+      else if (cityId === 'dalat') citySuffix = 'Đà Lạt';
+      else if (cityId === 'nhatrang') citySuffix = 'Nha Trang';
+      else if (cityId === 'hue') citySuffix = 'Huế';
+      else if (store.cityName && !/qu[iy]\s*nhơn/i.test(store.cityName)) citySuffix = String(store.cityName).trim();
+      storeAddress = `${storeAddress}, ${citySuffix}`;
     }
-    if (!store) return '';
 
-    const rawName = String(store.restaurant || store.name || '')
-      .replace(/[\r\n\t]+/g, ' ')
-      .replace(/\s{2,}/g, ' ')
-      .replace(/["']/g, '')
-      .trim();
-    const cleanStoreName = typeof cleanRestaurantNameForMaps === 'function'
-      ? cleanRestaurantNameForMaps(rawName)
-      : rawName;
+    if (storeName && !storeAddress.toLowerCase().startsWith(storeName.toLowerCase())) {
+      return `${storeName}, ${storeAddress}`;
+    }
+    return storeAddress;
+  }
 
-    const rawAddr = String(store.address || store.district || '').trim();
-    const cleanAddress = typeof normalizeStoreAddress === 'function'
-      ? normalizeStoreAddress(rawAddr, store.district, store.cityId)
-      : rawAddr;
+  buildGoogleMapsUrl(store, userLocation) {
+    if (typeof window !== 'undefined' && typeof window.buildGoogleMapsUrl === 'function') {
+      return window.buildGoogleMapsUrl(store, userLocation);
+    }
+    if (!store || typeof store !== 'object') {
+      console.warn('[FoodFinder Maps] Dữ liệu quán không hợp lệ khi tạo URL Google Maps:', store);
+      return '';
+    }
 
-    let cleanAddrPart = cleanAddress;
-    cleanAddrPart = cleanAddrPart.replace(/,\s*(?:tp\.?\s*)?(?:qui|quy)\s*nhơn(?:\s*,\s*bình\s*định)?$/i, '').trim();
-    cleanAddrPart = cleanAddrPart.replace(/,\s*bình\s*định$/i, '').trim();
+    const parseCoords = (rawLat, rawLng) => {
+      if (rawLat === null || rawLat === undefined || rawLat === '' || rawLng === null || rawLng === undefined || rawLng === '') return null;
+      const lat = Number(rawLat);
+      const lng = Number(rawLng);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+      if (lat === 0 && lng === 0) return null;
+      if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+      return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+    };
 
-    let fullDestinationAddress = '';
-    if (cleanAddrPart) {
-      if (cleanAddrPart.toLowerCase().startsWith(cleanStoreName.toLowerCase())) {
-        fullDestinationAddress = `${cleanAddrPart}, Quy Nhơn`;
-      } else {
-        fullDestinationAddress = `${cleanStoreName}, ${cleanAddrPart}, Quy Nhơn`;
+    let originCoords = null;
+    if (userLocation !== undefined) {
+      if (userLocation && typeof userLocation === 'object') {
+        originCoords = parseCoords(
+          (userLocation.lat !== undefined && userLocation.lat !== null && userLocation.lat !== '') ? userLocation.lat : userLocation.latitude,
+          (userLocation.lng !== undefined && userLocation.lng !== null && userLocation.lng !== '') ? userLocation.lng : userLocation.longitude
+        );
       }
-    } else {
-      fullDestinationAddress = `${cleanStoreName}, Quy Nhơn`;
+    } else if (typeof APP_DATA !== 'undefined' && APP_DATA && APP_DATA.homeLocation && APP_DATA.homeLocation.isGps === true) {
+      originCoords = parseCoords(
+        (APP_DATA.homeLocation.lat !== undefined && APP_DATA.homeLocation.lat !== null && APP_DATA.homeLocation.lat !== '') ? APP_DATA.homeLocation.lat : APP_DATA.homeLocation.latitude,
+        (APP_DATA.homeLocation.lng !== undefined && APP_DATA.homeLocation.lng !== null && APP_DATA.homeLocation.lng !== '') ? APP_DATA.homeLocation.lng : APP_DATA.homeLocation.longitude
+      );
     }
+    const originSuffix = originCoords ? `&origin=${originCoords.lat},${originCoords.lng}` : '';
 
-    let originParam = '';
-    if (origin) {
-      if (typeof origin === 'object' && origin.lat && origin.lng) {
-        originParam = `origin=${Number(origin.lat).toFixed(6)},${Number(origin.lng).toFixed(6)}&`;
-      } else if (typeof origin === 'string' && origin.trim()) {
-        originParam = `origin=${encodeURIComponent(origin.trim())}&`;
+    const rawAddr = String(store.address || '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    const isClearAddr = rawAddr.length >= 5 && !/^(?:tp\.?\s*|thành\s*phố\s*)?(?:qui|quy)\s*nhơn(?:\s*,\s*(?:tỉnh\s*)?bình\s*định)?$|^(?:tỉnh\s*)?bình\s*định$|^đang\s*cập\s*nhật$|^online$|^hà\s*nội$|^đà\s*nẵng$|^tp\.?\s*hồ\s*chí\s*minh$/i.test(rawAddr);
+
+    // 1. Ưu tiên địa chỉ văn bản chính xác đang hiển thị trên thẻ quán -> mở thẳng chế độ chỉ đường từ vị trí hiện tại
+    if (isClearAddr) {
+      const query = this.buildGoogleMapsAddressQuery(store);
+      if (query) {
+        return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(query)}${originSuffix}`;
       }
-    } else if (typeof APP_DATA !== 'undefined' && APP_DATA?.homeLocation?.lat && APP_DATA?.homeLocation?.lng) {
-      const uLat = Number(APP_DATA.homeLocation.lat);
-      const uLng = Number(APP_DATA.homeLocation.lng);
-      if (!isNaN(uLat) && !isNaN(uLng)) {
-        originParam = `origin=${uLat.toFixed(6)},${uLng.toFixed(6)}&`;
+    }
+
+    // 2. Fallback dùng tọa độ (lat, lng) hợp lệ khi không có địa chỉ văn bản rõ ràng
+    const rawLat = (store.lat !== undefined && store.lat !== null && store.lat !== '') ? store.lat : store.latitude;
+    const rawLng = (store.lng !== undefined && store.lng !== null && store.lng !== '') ? store.lng : store.longitude;
+    const destCoords = parseCoords(rawLat, rawLng);
+
+    if (destCoords) {
+      return `https://www.google.com/maps/dir/?api=1&destination=${destCoords.lat},${destCoords.lng}${originSuffix}`;
+    }
+
+    console.warn('[FoodFinder Maps] Quán thiếu cả địa chỉ (address) lẫn tọa độ (lat/lng):', {
+      id: store.id,
+      name: store.name,
+      restaurant: store.restaurant,
+      lat: rawLat,
+      lng: rawLng,
+      address: store.address
+    });
+
+    const fallbackName = String(store.restaurant || store.name || '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    return fallbackName ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(fallbackName)}${originSuffix}` : '';
+  }
+
+  buildGoogleMapsSearchUrl(store) {
+    if (!store || typeof store !== 'object') return '';
+    const query = this.buildGoogleMapsAddressQuery(store);
+    if (query) {
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+    }
+    return this.buildGoogleMapsUrl(store, null);
+  }
+
+  buildGoogleMapsDirectionsUrl(store, origin) {
+    return this.buildGoogleMapsUrl(store, origin);
+  }
+
+  // Mở URL Google Maps trực tiếp đúng 1 tab ngay trong luồng click trên cả Web & Mobile (tránh chặn pop-up & tránh mở trùng 2 tab)
+  openExternalMapsUrl(url) {
+    if (!url) return false;
+    this._lastOpenedMapsUrl = url;
+    try {
+      if (typeof document !== 'undefined' && document.body && typeof document.createElement === 'function') {
+        const a = document.createElement('a');
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        return true;
       }
+    } catch (e) {}
+    try {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      return true;
+    } catch (e) {
+      return false;
     }
-
-    const isVerifiedCoords = typeof isStoreCoordinatesVerified === 'function'
-      ? isStoreCoordinatesVerified(store)
-      : (typeof window.isStoreCoordinatesVerified === 'function' ? window.isStoreCoordinatesVerified(store) : false);
-
-    let destinationParam = '';
-    if (isVerifiedCoords) {
-      const rawLat = (store.latitude !== undefined && store.latitude !== null) ? store.latitude : store.lat;
-      const rawLng = (store.longitude !== undefined && store.longitude !== null) ? store.longitude : store.lng;
-      destinationParam = `destination=${Number(rawLat).toFixed(6)},${Number(rawLng).toFixed(6)}`;
-    } else {
-      destinationParam = `destination=${encodeURIComponent(fullDestinationAddress)}`;
-    }
-
-    const placeId = store.googlePlaceId || store.placeId;
-    const hasPlaceId = placeId && String(placeId).startsWith('ChIJ') && !String(placeId).startsWith('ChIJ_food_');
-    const placeIdParam = (hasPlaceId && isVerifiedCoords) ? `&destination_place_id=${placeId}` : '';
-
-    return `https://www.google.com/maps/dir/?api=1&${originParam}${destinationParam}${placeIdParam}`;
   }
 
   buildGoogleMapsTarget(food) {
-    const directionsUrl = this.buildGoogleMapsDirectionsUrl(food);
+    const directionsUrl = this.buildGoogleMapsUrl(food);
+    const searchUrl = this.buildGoogleMapsSearchUrl(food);
     const rawName = String(food?.restaurant || food?.name || '').trim();
     const cleanRestName = typeof cleanRestaurantNameForMaps === 'function' ? cleanRestaurantNameForMaps(rawName) : rawName;
     const cleanAddress = this.normalizeAddress(food?.address, food?.district, food?.cityId);
-    let cleanAddrPart = cleanAddress.replace(/,\s*(?:tp\.?\s*)?(?:qui|quy)\s*nhơn(?:\s*,\s*bình\s*định)?$/i, '').trim();
-    const fullDestinationAddress = cleanAddrPart ? (cleanAddrPart.toLowerCase().startsWith(cleanRestName.toLowerCase()) ? `${cleanAddrPart}, Quy Nhơn` : `${cleanRestName}, ${cleanAddrPart}, Quy Nhơn`) : `${cleanRestName}, Quy Nhơn`;
-    const searchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullDestinationAddress)}`;
+    const fullQuery = `${cleanRestName} ${cleanAddress}`.replace(/\s{2,}/g, ' ').trim();
 
     return {
       cleanRestName,
       cleanAddress,
-      fullQuery: fullDestinationAddress,
+      fullQuery,
       primaryDirUrl: directionsUrl,
       gmapsSearchUrl: searchUrl,
       isUnreliable: food?.mapVerified === false || food?.isGoogleMapValid === false || food?.hasValidMap === false || food?.unreliableLocation === true || food?.isLocationUnverified === true
@@ -6080,14 +6218,17 @@ class FoodApp {
   }
 
   openMapWithFood(foodOrId) {
-    // Luôn nhận trực tiếp object store hiện tại (không lấy từ biến cũ/state lệch)
+    // Luôn nhận trực tiếp object store hiện tại (hỗ trợ cả string & number ID)
     let food = null;
     if (typeof foodOrId === 'object' && foodOrId !== null) {
       food = foodOrId;
     } else {
-      food = (APP_DATA.foods || []).find(f => f.id === foodOrId);
+      food = (APP_DATA.foods || []).find(f => String(f.id) === String(foodOrId));
     }
-    if (!food) return;
+    if (!food) {
+      console.warn('[FoodFinder Maps] Không tìm thấy quán để mở chỉ đường:', foodOrId);
+      return;
+    }
 
     window.soundFX && window.soundFX.playPop();
 
@@ -6095,80 +6236,43 @@ class FoodApp {
       window.authManager.trackStat('mapDirections', 1);
     }
 
-    // Tạo link dẫn đường chuẩn duy nhất theo Bước 1 & Bước 2
-    const directionsUrl = this.buildGoogleMapsDirectionsUrl(food);
+    // Tạo URL chỉ đường Google Maps trực tiếp từ vị trí hiện tại tới đúng địa chỉ quán
+    const directionsUrl = this.buildGoogleMapsUrl(food);
 
     const rawName = String(food.restaurant || food.name || '').trim();
-    const cleanRestName = typeof cleanRestaurantNameForMaps === 'function'
-      ? cleanRestaurantNameForMaps(rawName)
-      : rawName;
-    const cleanAddress = typeof normalizeStoreAddress === 'function'
-      ? normalizeStoreAddress(food.address, food.district, food.cityId)
-      : (food.address || '');
+    const displayName = rawName || 'quán ăn';
 
-    const isUnreliable = food.mapVerified === false || food.isGoogleMapValid === false || food.hasValidMap === false || food.unreliableLocation === true || food.isLocationUnverified === true;
-
-    if (isUnreliable && (!cleanAddress || cleanAddress.length < 5)) {
-      this.showToast(`⚠️ Quán "${cleanRestName || 'này'}" hiện chưa có vị trí hoặc địa chỉ xác thực tin cậy trên Google Maps.`);
+    if (!directionsUrl) {
+      console.warn('[FoodFinder Maps] Không thể tạo link Google Maps do thiếu cả địa chỉ lẫn tọa độ:', food);
+      this.showToast(`⚠️ Quán "${displayName}" chưa có địa chỉ hoặc tọa độ trên Google Maps.`);
       return;
     }
 
-    const modal = document.getElementById('google-maps-modal');
-    if (!modal) {
-      window.open(directionsUrl, '_blank');
-      return;
-    }
+    this.closeGoogleMapsModal();
 
-    const restEl = document.getElementById('gmaps-modal-restaurant');
-    const addrEl = document.getElementById('gmaps-modal-address');
-    const distEl = document.getElementById('gmaps-modal-distance');
-    const coordsEl = document.getElementById('gmaps-modal-coords');
-    const coordsBox = document.getElementById('gmaps-modal-coords-box');
-    const originLabelEl = document.getElementById('gmaps-modal-origin-label');
-    const confirmBtn = document.getElementById('gmaps-modal-confirm-btn');
-    const searchBtn = document.getElementById('gmaps-modal-search-btn');
-
-    if (originLabelEl) {
-      const userAddrLabel = APP_DATA?.currentCity?.address || 'Vị trí hiện tại của bạn';
-      originLabelEl.textContent = userAddrLabel;
-      originLabelEl.title = userAddrLabel;
-    }
-    if (restEl) restEl.textContent = cleanRestName;
-    if (addrEl) addrEl.textContent = cleanAddress;
-    if (distEl) distEl.textContent = food.distanceText ? food.distanceText : (food.distance ? `Cách bạn ${food.distance}km` : 'Gần bạn');
-
-    // Hiển thị tọa độ nếu có
-    const rawLat = (food.latitude !== undefined && food.latitude !== null) ? food.latitude : food.lat;
-    const rawLng = (food.longitude !== undefined && food.longitude !== null) ? food.longitude : food.lng;
-    if (coordsEl && rawLat && rawLng && !isNaN(parseFloat(rawLat)) && !isNaN(parseFloat(rawLng))) {
-      coordsEl.textContent = `${parseFloat(rawLat).toFixed(4)}, ${parseFloat(rawLng).toFixed(4)}`;
-      if (coordsBox) coordsBox.style.display = 'flex';
-    } else if (coordsBox) {
-      coordsBox.style.display = 'none';
-    }
-
-    // Nút dẫn đường duy nhất sử dụng hàm buildGoogleMapsDirectionsUrl(store, origin)
-    if (confirmBtn) {
-      confirmBtn.onclick = () => {
-        this.closeGoogleMapsModal();
-        this.showToast(`🧭 Đang mở chỉ đường đến: ${cleanRestName}...`);
-        window.open(directionsUrl, '_blank');
+    const clearToastNow = () => {
+      this.hideToast();
+    };
+    if (typeof document !== 'undefined') {
+      const onVis = () => {
+        clearToastNow();
+        document.removeEventListener('visibilitychange', onVis);
       };
+      document.addEventListener('visibilitychange', onVis);
     }
-
-    // Nút xem thông tin / hồ sơ quán trên Google Maps
-    if (searchBtn) {
-      let cleanAddrPart = cleanAddress.replace(/,\s*(?:tp\.?\s*)?(?:qui|quy)\s*nhơn(?:\s*,\s*bình\s*định)?$/i, '').trim();
-      const searchTarget = `${cleanRestName}, ${cleanAddrPart}, Quy Nhơn`;
-      const searchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(searchTarget)}`;
-      searchBtn.onclick = () => {
-        this.closeGoogleMapsModal();
-        this.showToast(`📍 Đang mở thông tin ${cleanRestName} trên Google Maps...`);
-        window.open(searchUrl, '_blank');
+    if (typeof window !== 'undefined') {
+      const onReturn = () => {
+        clearToastNow();
+        window.removeEventListener('pageshow', onReturn);
+        window.removeEventListener('focus', onReturn);
       };
+      window.addEventListener('pageshow', onReturn);
+      window.addEventListener('focus', onReturn);
     }
 
-    modal.classList.remove('hidden');
+    // Mở Google Maps chỉ đường trực tiếp ngay trong luồng click (không cần qua modal xác nhận trung gian)
+    this.showToast(`🧭 Đang mở chỉ đường đến: ${displayName}...`, 1500);
+    this.openExternalMapsUrl(directionsUrl);
   }
 
   closeGoogleMapsModal() {
@@ -6569,20 +6673,37 @@ class FoodApp {
     this.showToast(`Đã chuyển vị trí: ${city} (${temp} ${icon})! 📍`);
   }
 
-  showToast(message) {
+  hideToast() {
+    if (this._toastTimer) {
+      clearTimeout(this._toastTimer);
+      this._toastTimer = null;
+    }
     const toast = document.getElementById('app-toast');
     if (!toast) return;
 
-    toast.querySelector('#toast-msg').textContent = message;
+    toast.style.opacity = '0';
+    toast.style.translate = '0 -8px';
+    toast.style.pointerEvents = 'none';
+  }
+
+  showToast(message, durationMs = 2400) {
+    const toast = document.getElementById('app-toast');
+    if (!toast) return;
+
+    if (this._toastTimer) {
+      clearTimeout(this._toastTimer);
+      this._toastTimer = null;
+    }
+
+    const msgEl = toast.querySelector('#toast-msg');
+    if (msgEl) msgEl.textContent = message;
     toast.style.opacity = '1';
     toast.style.translate = '0 0';
     toast.style.pointerEvents = 'auto';
 
-    setTimeout(() => {
-      toast.style.opacity = '0';
-      toast.style.translate = '0 -8px';
-      toast.style.pointerEvents = 'none';
-    }, 2400);
+    this._toastTimer = setTimeout(() => {
+      this.hideToast();
+    }, durationMs);
   }
 
   toggleDeviceFrame() {
